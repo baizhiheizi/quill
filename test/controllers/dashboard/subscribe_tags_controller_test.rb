@@ -95,21 +95,41 @@ class Dashboard::SubscribeTagsControllerTest < ActionController::TestCase
   end
 
   # The button state the partial renders comes from the primed set rather
-  # than from a live per-row check, so pin the rendered result: every row of
-  # this list is a tag the viewer subscribes to, so each renders the
-  # Subscribed link.
+  # than from a live per-row check. Every row of this list is a tag the
+  # viewer subscribes to, so a live check would render identical HTML — the
+  # rendered state alone can't tell the two apart. The standalone actions
+  # SELECTs can: the primed path emits the set's pluck and nothing else,
+  # while a live per-row check adds one SELECT per rendered row.
   test "index renders the subscribe button state from the primed set" do
     tag = tags(:web3)
     @reader.create_action(:subscribe, target: tag)
 
-    get :index
+    actions_selects = capture_actions_selects { get :index }
 
     assert_response :success
     assert_select "a[href=?]", new_subscribe_tag_path(id: tag.id),
       message: "expected the row to render the Subscribed link from the primed set"
+    assert_equal 1, actions_selects.size,
+      "expected only the primed set's pluck, got: #{actions_selects.inspect}"
   end
 
   private
+
+  # Captures the SQL of every standalone `SELECT "actions"` statement fired
+  # by the block. The list's own rows query joins actions through tags
+  # (`FROM "tags" INNER JOIN "actions"`), so it never matches; what matches
+  # is the primed set's pluck — and a live per-row button check, should one
+  # ever come back.
+  def capture_actions_selects
+    sqls = []
+    callback = ->(*, payload) {
+      next if payload[:name] == "SCHEMA"
+
+      sqls << payload[:sql] if payload[:sql].start_with?('SELECT "actions"')
+    }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    sqls
+  end
 
   def sign_in_as(user)
     test_session = sign_in(user)

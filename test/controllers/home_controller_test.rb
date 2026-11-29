@@ -5,10 +5,14 @@ require "test_helper"
 class HomeControllerTest < ActionController::TestCase
   tests HomeController
 
-  # Don't render the view (no `application.css` in test env). We only care
-  # about the SQL emitted and the `@users` instance variable.
+  # Render the action's template but skip the `public` layout (the asset tags
+  # it emits — `application.css` etc. — aren't built in the test env). The
+  # SQL-counting tests below only bite when the widget templates actually
+  # render their per-row subscribe buttons, so the templates must run.
   setup do
-    HomeController.send(:define_method, :render) { |*| response_body || "" }
+    HomeController.send(:define_method, :render) do |*args, **kwargs|
+      args.empty? && kwargs.empty? ? super(layout: false) : super(*args, **kwargs)
+    end
     @user = users(:reader_one)
     @test_session = sign_in(@user)
     @request.session[:current_session_id] = @test_session.uuid
@@ -160,7 +164,10 @@ class HomeControllerTest < ActionController::TestCase
 
   # The widget renders the tag subscribe button per row; the controller must
   # prime the viewer's subscribe-tag set (`ViewerActionSets#ids_for`) so the
-  # rows cost one actions SELECT instead of one live check per row.
+  # rows cost one actions SELECT instead of one live check per row. The
+  # fixtures' only hot tag is web3, so the sampled widget renders exactly one
+  # button for it: the primed path emits the set's pluck and nothing else,
+  # while a live per-row check would add a second standalone actions SELECT.
   test "hot_tags primes the viewer's subscribe-tag set with one actions SELECT" do
     tag = tags(:web3)
     @user.create_action(:subscribe, target: tag)
@@ -172,6 +179,15 @@ class HomeControllerTest < ActionController::TestCase
     assert_instance_of Set, preloaded
     assert_includes preloaded, tag.id
 
+    # The SELECT count below passes vacuously when nothing renders, so pin
+    # that the subscribed tag was sampled into the widget — the button for it
+    # must have rendered from the primed set.
+    hot_tags = @controller.instance_variable_get(:@hot_tags)
+    assert_includes hot_tags.map(&:id), tag.id,
+      "expected the subscribed tag to be sampled into @hot_tags so its button renders"
+    assert_select "a[href=?]", new_subscribe_tag_path(id: tag.id),
+      message: "expected the widget to render the Subscribed link from the primed set"
+
     actions_selects = queries.select { |q| q[:sql].start_with?('SELECT "actions"') }
     assert_equal 1, actions_selects.size,
       "expected exactly one standalone actions SELECT (the primed set), got: #{actions_selects.map { |q| q[:sql] }.inspect}"
@@ -179,11 +195,14 @@ class HomeControllerTest < ActionController::TestCase
 
   # Same primed-set contract for the author chips: the subscribe button each
   # chip renders must be answered from the primed set, not a live per-row
-  # check. (`users(:author)` may or may not appear in the sampled five — the
-  # set is viewer-scoped, so the id is present regardless.)
+  # check. Bump `published_paid` into `User.active` (≥1 paid article in the
+  # last 3 months) so the author is the relation's only row — RANDOM() then
+  # always samples them into the widget, and the SELECT count below can't
+  # pass vacuously on an empty chip list.
   test "active_authors primes the viewer's subscribe-user set with one actions SELECT" do
     author = users(:author)
     @user.create_action(:subscribe, target: author)
+    articles(:published_paid).update_column(:orders_count, 1)
 
     queries = capture_queries(exclude: [ "solid_cache_entries" ]) { get :active_authors }
 
@@ -191,6 +210,14 @@ class HomeControllerTest < ActionController::TestCase
     preloaded = @controller.instance_variable_get(:@preloaded_subscribe_user_ids)
     assert_instance_of Set, preloaded
     assert_includes preloaded, author.id
+
+    # Same vacuity guard: the author's chip (and its button) must have
+    # rendered from the primed set.
+    sampled = @controller.instance_variable_get(:@users)
+    assert_includes sampled.map(&:id), author.id,
+      "expected the subscribed author to be sampled into @users so their button renders"
+    assert_select "a[href=?]", new_subscribe_user_path(uid: author.uid),
+      message: "expected the widget to render the Subscribed link from the primed set"
 
     # The main users SELECT legitimately embeds actions subqueries (the
     # block filters); count only standalone actions SELECTs — the primed
