@@ -45,11 +45,59 @@ class Dashboard::SubscribeArticlesControllerTest < ActionController::TestCase
       "Likely cause: avatar chain (authorization + ActiveStorage) regressed."
   end
 
+  test "index sets preloaded_commenting_subscribe_article_ids" do
+    seed_subscriptions!
+
+    get :index
+
+    assert_response :success
+    preloaded = @controller.instance_variable_get(:@preloaded_commenting_subscribe_article_ids)
+    assert_instance_of Set, preloaded
+    assert_equal @reader.commenting_subscribe_articles.count, preloaded.size
+    assert_not_includes preloaded, articles(:draft).id,
+      "the set must hold every commenting-subscribed article, so it can also answer the no case"
+  end
+
+  # The button state the partial renders comes from the primed set rather
+  # than from a live per-row check. Every row of this list is an article the
+  # viewer commenting-subscribed to, so a live check would render identical
+  # HTML — the rendered state alone can't tell the two apart. The standalone
+  # actions SELECTs can: the primed path emits the set's pluck and nothing
+  # else, while a live per-row check adds one SELECT per rendered row.
+  test "index renders the subscribe button state from the primed set" do
+    seed_subscriptions!
+    article = @reader.commenting_subscribe_articles.first
+
+    actions_selects = capture_actions_selects { get :index }
+
+    assert_response :success
+    assert_select "a[href=?]", new_subscribe_article_path(uuid: article.uuid),
+      message: "expected the row to render the Unsubscribe link from the primed set"
+    assert_equal 1, actions_selects.size,
+      "expected only the primed set's pluck, got: #{actions_selects.inspect}"
+  end
+
   private
 
   def sign_in_as(user)
     test_session = sign_in(user)
     @request.session[:current_session_id] = test_session.uuid
+  end
+
+  # Captures the SQL of every standalone `SELECT "actions"` statement fired
+  # by the block. The list's own rows query joins actions through articles
+  # (`FROM "articles" INNER JOIN "actions"`), so it never matches; what
+  # matches is the primed set's pluck — and a live per-row button check,
+  # should one ever come back.
+  def capture_actions_selects
+    sqls = []
+    callback = ->(*, payload) {
+      next if payload[:name] == "SCHEMA"
+
+      sqls << payload[:sql] if payload[:sql].start_with?('SELECT "actions"')
+    }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    sqls
   end
 
   # Subscribe `@reader` to all published fixture articles so the index
