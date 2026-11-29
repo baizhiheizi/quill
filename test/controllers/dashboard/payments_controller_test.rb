@@ -68,4 +68,47 @@ class Dashboard::PaymentsControllerTest < ActionController::TestCase
     assert_equal 1, pagy.page
     assert_equal 3, pagy.count
   end
+
+  test "index batches the memo-item article lookups into one SELECT" do
+    %w[published_paid published_zh published_ja].each do |fixture_name|
+      create_payment!(payer: @user, article: articles(fixture_name), amount: 0.001)
+    end
+
+    queries = capture_sql { get :index }
+
+    assert_response :success
+    article_queries = queries.count { |q| q.include?('FROM "articles"') }
+    assert_equal 1, article_queries,
+                 "Expected the page's memo-item lookups to batch into one articles SELECT, got #{article_queries}"
+
+    payments = @controller.instance_variable_get(:@payments)
+    payments.each do |payment|
+      assert payment.article.association(:author).loaded?,
+             "Expected the primed article's author to be preloaded"
+    end
+  end
+
+  test "index batches the memo-item collection lookups into one SELECT" do
+    2.times do
+      collection = Collection.create!(
+        uuid: SecureRandom.uuid,
+        name: "Pin Collection",
+        symbol: "PC",
+        description: "A collection for the batch pin",
+        author: @user,
+        asset_id: articles(:published_paid).asset_id,
+        price: 0.001,
+        revenue_ratio: 0.1,
+        state: "listed"
+      )
+      create_payment!(payer: @user, collection: collection, order_type: "BUY", amount: collection.price)
+    end
+
+    queries = capture_sql { get :index }
+
+    assert_response :success
+    collection_queries = queries.count { |q| q.include?('FROM "collections"') }
+    assert_equal 1, collection_queries,
+                 "Expected the page's memo-item lookups to batch into one collections SELECT, got #{collection_queries}"
+  end
 end

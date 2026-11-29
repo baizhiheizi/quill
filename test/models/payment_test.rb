@@ -240,4 +240,55 @@ class PaymentTest < ActiveSupport::TestCase
       assert_nil payment.order
     end
   end
+
+  # === Memo-item priming (`Payment.prime_memo_items!`) ===
+
+  test "prime_memo_items! answers #article from the batch with the author preloaded" do
+    payment = Payment.new(memo: build_payment_memo(type: "BUY", article: @article))
+
+    queries = capture_sql { Payment.prime_memo_items!([ payment ]) }
+
+    assert_equal 1, queries.count { |q| q.include?('FROM "articles"') }
+    assert_equal @article.id, payment.article.id
+    assert payment.article.association(:author).loaded?,
+           "Expected the primed article's author to be preloaded"
+  end
+
+  test "prime_memo_items! answers #collection from the batch" do
+    collection = Collection.create!(
+      uuid: SecureRandom.uuid,
+      name: "Prime Collection",
+      symbol: "PRC",
+      description: "A collection for the priming test",
+      author: @payer,
+      asset_id: @article.asset_id,
+      price: 0.001,
+      revenue_ratio: 0.1,
+      state: "listed"
+    )
+    payment = Payment.new(memo: build_payment_memo(type: "BUY", collection: collection))
+
+    queries = capture_sql { Payment.prime_memo_items!([ payment ]) }
+
+    assert_equal 1, queries.count { |q| q.include?('FROM "collections"') }
+    assert_equal collection.id, payment.collection.id
+  end
+
+  test "a primed miss answers nil without a live fallback query" do
+    payment = Payment.new(memo: build_payment_memo(type: "BUY", article: @article))
+    Payment.prime_memo_items!([ payment ])
+    payment.prime_memo_items!({}, {})
+
+    queries = capture_sql { assert_nil payment.article }
+
+    assert_empty queries.grep(/FROM "articles"/)
+  end
+
+  test "an unprimed payment keeps the live per-row lookup" do
+    payment = Payment.new(memo: build_payment_memo(type: "BUY", article: @article))
+
+    queries = capture_sql { assert_equal @article.id, payment.article.id }
+
+    assert_equal 1, queries.count { |q| q.include?('FROM "articles"') }
+  end
 end
