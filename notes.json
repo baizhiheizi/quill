@@ -28,32 +28,32 @@
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-11-28",
-      "result": "Morning PRs merged as #2324/#2325; maintainer also merged all 2026-11-27 PRs and both Dependabot PRs (#2313, #2319). New intent: perf primed subscribe-tag/article sets, branch repo-assist/perf-primed-subscribe-tag-and-article-sets.",
-      "follow_up": "Capture the new PR number at publication; maintain it until merged."
+      "checked_at": "2026-11-29",
+      "result": "#2326 (primed subscribe sets) merged 2026-11-29, CI green at 0e1a8aa2 (Check run 46205278148). New perf PR filed on branch repo-assist/perf-bulk-mark-all-read (mark-all-read single bulk UPDATE via Noticed 3 unread.mark_as_read); capture number at publication.",
+      "follow_up": "Maintain the bulk-mark-all-read PR until merged; watch its check runs."
     },
     {
       "area": "dependencies",
-      "checked_at": "2026-11-28",
-      "result": "No Dependabot PRs open (both merged: #2313 addressable 2.10.0, #2319 noticed 3.2.0). Majors queued: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
+      "checked_at": "2026-11-29",
+      "result": "No Dependabot PRs open; lockfile current (addressable 2.10.0, noticed 3.2.0, pagy 43.8.7, posthog-rails 3.27.0, aws-sdk-s3 1.245.2, selenium-webdriver 4.54.0). Majors queued: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
       "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
     },
     {
       "area": "tests",
-      "checked_at": "2026-11-28",
-      "result": "Primed-sets branch: full suite 1785 runs / 0 failures / 1 skip (design_system, by design); 5878 assertions. Red-check: 4 new pins fail on unpatched controllers. SKIP_CSS_BUILD=1 SKIP_JS_BUILD=1. Rubocop + zeitwerk clean; design-system lint at its 42-violation main baseline (non-blocking, exit 0).",
+      "checked_at": "2026-11-29",
+      "result": "Bulk-mark-all-read branch: full suite 1786 runs / 0 failures / 1 skip (design_system, by design); 5893 assertions. Red-check: new single-UPDATE pin fails with 3 UPDATEs on unpatched controller. SKIP_CSS_BUILD=1 SKIP_JS_BUILD=1. Rubocop (627 files) + zeitwerk clean.",
       "follow_up": null
     },
     {
       "area": "code",
-      "checked_at": "2026-11-28",
-      "result": "N+1 survey fully discharged: picker, admin sessions, admin collections, dashboard subscribers fixed in morning PRs; subscribe-tags + commenting-subscribe-article + home widgets fixed in this run's PR. No Task 5 candidates left from the survey.",
-      "follow_up": null
+      "checked_at": "2026-11-29",
+      "result": "Mark-all-read leftover executed (bulk unread.mark_as_read; dead Noticed 1.x rescue removed). All perf/N+1 survey candidates now discharged; no coding-improvement candidates left from past surveys.",
+      "follow_up": "Future improvement work needs a fresh survey or a maintainer ask."
     },
     {
       "area": "performance",
-      "checked_at": "2026-11-28",
-      "result": "All action-verb gaps in ViewerActionSets closed (8 verbs now). Only remaining survey candidate: mark-all-read fires one UPDATE per unread notification (low value). Feed sort stored column still a maintainer decision.",
+      "checked_at": "2026-11-29",
+      "result": "Survey backlog fully discharged (mark-all-read was the last recorded candidate). Feed sort stored column still a maintainer decision; Grover authenticate! 500-vs-403 a maintainer call; CSP gated on sanitizer approach settling.",
       "follow_up": "Do not re-propose rejected items without a maintainer ask."
     },
     {
@@ -64,8 +64,8 @@
     },
     {
       "area": "ci",
-      "checked_at": "2026-11-28",
-      "result": "Main green at e2c7a54d (Check run 46146121111, 2026-11-28). #2289 carries the TCP-forcing pg health-check patch (workflows perm blocked). Never edit shared/runtime.md; never retry workflow-file pushes.",
+      "checked_at": "2026-11-29",
+      "result": "Main green at 0e1a8aa2 (Check run 46205278148, 2026-11-29). #2289 carries the TCP-forcing pg health-check patch (workflows perm blocked). Never edit shared/runtime.md; never retry workflow-file pushes.",
       "follow_up": null
     },
     {
@@ -82,8 +82,8 @@
     },
     {
       "area": "docs",
-      "checked_at": "2026-11-28",
-      "result": "Changelog Performance bullet for the primed subscribe sets lives on the new branch. Morning PRs' changelog bullets merged with them.",
+      "checked_at": "2026-11-29",
+      "result": "Changelog Performance bullet for bulk mark-all-read lives on the branch. Earlier PRs' bullets merged with them.",
       "follow_up": null
     }
   ],
@@ -91,8 +91,8 @@
   "priorities": [
     {
       "task": 6,
-      "item": "Maintain the new perf PR until merged; capture number at publication",
-      "note": "Branch repo-assist/perf-primed-subscribe-tag-and-article-sets; CI-susceptible, watch check runs."
+      "item": "Maintain the bulk-mark-all-read perf PR until merged; capture number at publication",
+      "note": "Branch repo-assist/perf-bulk-mark-all-read; CI-susceptible, watch check runs."
     },
     {
       "task": 2,
