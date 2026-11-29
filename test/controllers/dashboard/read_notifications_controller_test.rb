@@ -5,15 +5,15 @@ require "test_helper"
 # `Dashboard::ReadNotificationsController` exposes three actions:
 #
 #   * `new` — confirmation page rendered inside the `modal` Turbo frame.
-#   * `create` — bulk marks every unread notification as read, swallowing
-#     `ActiveJob::SerializationError` by destroying the offending row, then
-#     redirects to `dashboard_notifications_path`.
+#   * `create` — bulk marks every unread notification as read with a single
+#     UPDATE (Noticed 3's `unread.mark_as_read`), then redirects to
+#     `dashboard_notifications_path`.
 #   * `update` — marks a single notification as read and renders the
 #     `update.turbo_stream` template that replaces the row in-place.
 #
-# The bulk path swallows background-job errors per row, so a regression in
-# either the rescue branch or the missing-notification guard on `update`
-# would silently break the inbox. These tests pin the contract.
+# The bulk path must stay a single UPDATE — a regression to per-row saves
+# (or the pre-Noticed-3 rescue-and-destroy workaround) would reintroduce an
+# UPDATE per unread notification. These tests pin the contract.
 class Dashboard::ReadNotificationsControllerTest < ActionController::TestCase
   tests Dashboard::ReadNotificationsController
 
@@ -53,6 +53,26 @@ class Dashboard::ReadNotificationsControllerTest < ActionController::TestCase
 
     assert_redirected_to dashboard_notifications_path
     assert unread.reload.read?
+  end
+
+  test "create marks all unread notifications read with a single UPDATE" do
+    unread = 3.times.map do
+      Noticed::Notification.create!(
+        event: @event,
+        recipient: @user,
+        type: "ArticlePublishedNotifier::Notification",
+        created_at: @event.created_at,
+        updated_at: @event.updated_at
+      )
+    end
+
+    queries = capture_sql { post :create }
+
+    assert_redirected_to dashboard_notifications_path
+    updates = queries.grep(/\AUPDATE "noticed_notifications"/)
+    assert_equal 1, updates.size,
+      "mark-all-read must be one bulk UPDATE, got #{updates.size}: #{updates.inspect}"
+    assert unread.all? { |notification| notification.reload.read? }
   end
 
   test "create is a no-op when the current user has no notifications" do

@@ -367,6 +367,16 @@ subscribers.
   `viewer_commenting_subscribed_to?`, which keep the live-check fallback
   for the single-tag and single-article surfaces. A page of rows costs one
   actions SELECT for the button states instead of one per row.
+- **Mark-all-read issued one UPDATE per unread notification** — the
+  dashboard's "read all" (`Dashboard::ReadNotificationsController#create`)
+  looped `notification.mark_as_read!` over the user's unread rows, one UPDATE
+  each, carrying a per-row `ActiveJob::SerializationError` rescue from the
+  Noticed 1.x era (marking a notification read then re-serialised its params
+  into background jobs, so the offending row was destroyed as a workaround).
+  Noticed 3's `mark_as_read!` is a plain attribute update and the app adds no
+  callbacks to `Noticed::Notification`, so the rescue has nothing left to
+  catch. The action now calls the gem's bulk `unread.mark_as_read` — one
+  UPDATE for the whole inbox, whatever the unread count.
 
 - **`articles (state, published_at)`** — `state` was unindexed, so every
   `Article.only_published` query seq-scanned the table: the web feed, the
