@@ -28,9 +28,9 @@
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-11-29",
-      "result": "Three open: #2327 (bulk mark-all-read; CI green at 0a4d4b0, vigil bot approved, low risk) plus two filed this run — perf payments priming (branch repo-assist/perf-prime-payments-memo-items) and docs accuracy (repo-assist/basics-docs-accuracy); numbers pending.",
-      "follow_up": "Maintain all three until merged; capture the two new PR numbers next run."
+      "checked_at": "2026-11-30",
+      "result": "#2327/#2328/#2329 merged 2026-11-30. New draft PR: i18n fix f0b49d1f on repo-assist/fix-i18n-missing-keys, number pending. Vigil lesson on #2329: verify the diff contains every change the PR text claims before creating any PR.",
+      "follow_up": "Capture the i18n PR number next run; watch its checks; verify description matches its actual diff."
     },
     {
       "area": "dependencies",
@@ -40,26 +40,26 @@
     },
     {
       "area": "tests",
-      "checked_at": "2026-11-29",
-      "result": "Payments branch: suite 1791 runs / 0 failures / 1 by-design skip; 5905 assertions. Red-check: pins fail with 3 articles / 2 collections SELECTs unpatched. Rubocop (627 files) + zeitwerk clean. Docs branch is docs-only.",
+      "checked_at": "2026-11-30",
+      "result": "i18n branch: 1795 runs / 0 failures / 1 by-design skip, 5916 assertions; used-key pin red-checked; rubocop + zeitwerk clean; DS lint at 42 baseline. bin/rails test needs bun on PATH (mise installs bun/1.3.14/bin).",
       "follow_up": null
     },
     {
       "area": "code",
-      "checked_at": "2026-11-29",
-      "result": "Fresh survey found exactly one candidate: /dashboard/payments memo-item N+1 (memo-decoded find_bys per row) — fixed via Payment.prime_memo_items! on the new perf branch; all other hot surfaces re-verified clean.",
-      "follow_up": "Next improvement work needs another fresh survey or a maintainer ask."
+      "checked_at": "2026-11-30",
+      "result": "i18n survey 2026-11-30 fixed the 15-key gap class (see repo_assist_prs); left alone: ja untranslated fallbacks, admin en-only, zh-CN confirm_unsubscribe dead. Other fresh dims clean: scoping, silent rescues, dynamic keys.",
+      "follow_up": "Do not re-file deliberately-left i18n items without a maintainer ask."
     },
     {
       "area": "docs",
       "checked_at": "2026-11-29",
-      "result": "Docs sweep fixed five mismatches: dead CI badge (README/CN), CONTRIBUTING mv->cp settings.yml + typos, AGENTS.md phantom render_table and top-level RenderingHelper, exec bit on bin/measure-trace-id-indexes.",
+      "result": "Docs sweep merged as #2329 (five fixes; maintainer added the missing exec-bit commit + CONTRIBUTING verb fix).",
       "follow_up": null
     },
     {
       "area": "performance",
       "checked_at": "2026-11-29",
-      "result": "Survey discharged again after the payments fix. Feed sort stored column still a maintainer decision; Grover authenticate! 500-vs-403 a maintainer call; CSP gated on sanitizer approach settling.",
+      "result": "Survey discharged; feed sort stored column still a maintainer decision; Grover authenticate! 500-vs-403 a maintainer call; CSP gated on sanitizer approach settling.",
       "follow_up": "Do not re-propose rejected items without a maintainer ask."
     },
     {
@@ -70,8 +70,8 @@
     },
     {
       "area": "ci",
-      "checked_at": "2026-11-29",
-      "result": "Main green at 0e1a8aa2 (Check run 46205278148, 2026-11-29). #2289 carries the TCP-forcing pg health-check patch (workflows perm blocked). Never edit shared/runtime.md; never retry workflow-file pushes.",
+      "checked_at": "2026-11-30",
+      "result": "Main green at 7fb7c97f (Check run 46335411647, 2026-11-30). #2289 carries the TCP-forcing pg health-check patch (workflows perm blocked). Never edit shared/runtime.md; never retry workflow-file pushes.",
       "follow_up": null
     },
     {
@@ -91,8 +91,8 @@
   "priorities": [
     {
       "task": 6,
-      "item": "Maintain the three open PRs (#2327, payments priming, docs accuracy) until merged",
-      "note": "Capture the two new PR numbers next run; watch check runs on all three."
+      "item": "Watch the new i18n fix PR (repo-assist/fix-i18n-missing-keys) until merged; capture its number",
+      "note": "Verify description matches actual diff (vigil checks this). #2327/#2328/#2329 merged - no longer tracked."
     },
     {
       "task": 2,
