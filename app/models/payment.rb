@@ -30,6 +30,29 @@ class Payment < ApplicationRecord
   include AASM
   include Notifiable
 
+  # Batch-prime the memo-decoded item lookups (`#article`, `#collection`) for
+  # a list of payments. The dashboard payments row reads `payment.article`
+  # (then `article.author`) or `payment.collection` per row, and each is a
+  # plain `find_by` on the memo uuid — not an association, so `includes` on
+  # the payments relation cannot cover it. Two batched SELECTs (articles with
+  # their authors, collections) answer every primed row instead of up to two
+  # SELECTs per row. Call only with payments whose memo uuids this batch
+  # covers — a primed miss is a confirmed DB miss. Payments that were never
+  # primed keep the live per-row lookup.
+  def self.prime_memo_items!(payments)
+    memos = payments.map(&:payment_memo)
+    article_uuids = memos.filter_map { |memo| memo["a"] }.uniq
+    collection_uuids = memos.filter_map { |memo| memo["l"] }.uniq
+    articles = article_uuids.any? ? Article.where(uuid: article_uuids).includes(:author).index_by(&:uuid) : {}
+    collections = collection_uuids.any? ? Collection.where(uuid: collection_uuids).index_by(&:uuid) : {}
+    payments.each { |payment| payment.prime_memo_items!(articles, collections) }
+  end
+
+  def prime_memo_items!(articles, collections)
+    @primed_memo_articles = articles
+    @primed_memo_collections = collections
+  end
+
   belongs_to :payer, class_name: "User", primary_key: :mixin_uuid, inverse_of: :payments, optional: true
   belongs_to :payer_wallet, class_name: "MixinNetworkUser", foreign_key: :opponent_id, primary_key: :uuid, inverse_of: false, optional: true
   belongs_to :snapshot, -> { where(amount: 0...) }, class_name: "MixinNetworkSnapshot", foreign_key: :trace_id, primary_key: :trace_id, optional: true, inverse_of: false
@@ -81,7 +104,7 @@ class Payment < ApplicationRecord
   def article
     @article ||=
       if payment_memo["a"].present?
-        Article.find_by uuid: payment_memo["a"]
+        lookup_memo_article
       elsif pre_order&.item_type == "Article"
         pre_order.item
       end
@@ -90,7 +113,7 @@ class Payment < ApplicationRecord
   def collection
     return if payment_memo["l"].blank?
 
-    @collection ||= Collection.find_by(uuid: payment_memo["l"])
+    @collection ||= lookup_memo_collection
     @collection ||= pre_order.item if pre_order&.item_type == "Collection"
     @collection
   end
@@ -262,6 +285,24 @@ class Payment < ApplicationRecord
   end
 
   private
+
+  # The primed hash answers nil for a uuid that is genuinely absent from the
+  # batch, so a primed miss behaves like the live `find_by` miss.
+  def lookup_memo_article
+    if @primed_memo_articles
+      @primed_memo_articles[payment_memo["a"]]
+    else
+      Article.find_by(uuid: payment_memo["a"])
+    end
+  end
+
+  def lookup_memo_collection
+    if @primed_memo_collections
+      @primed_memo_collections[payment_memo["l"]]
+    else
+      Collection.find_by(uuid: payment_memo["l"])
+    end
+  end
 
   def setup_attributes
     assign_attributes(

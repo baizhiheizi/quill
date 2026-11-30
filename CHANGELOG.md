@@ -482,6 +482,19 @@ goes from 1.57 ms to 0.64 ms. The default feed sort (popularity) is
 unchanged — it orders on a computed expression, so it reads and sorts the
 published set regardless.
 
+- **The dashboard's payments page paid up to two item lookups per row** —
+  the `/dashboard/payments` row reads `payment.article` (then
+  `article.author`, for the title link) or `payment.collection`, and both
+  are memo-decoded `find_by`s on the memo uuid — plain lookups, not
+  associations, so the relation's `includes(:currency)` cannot cover them.
+  Each page load therefore issued an articles SELECT and an author SELECT
+  (or a collections SELECT) per row. `Payment.prime_memo_items!` now decodes
+  the page's memos in memory and batch-loads the referenced items — one
+  articles SELECT with the authors preloaded and one collections SELECT,
+  skipped entirely when no row references that kind — and the primed hashes
+  answer `Payment#article` / `#collection` for the page; payments that were
+  never primed (single-item surfaces, other callers) keep the live lookup.
+
 ### Dependencies
 
 `ransack` 4.4.1 → 5.0.0 (#2128, now locked 6.0.0). Also bumped since the
