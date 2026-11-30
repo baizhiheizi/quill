@@ -61,7 +61,7 @@ bun install
 EDITOR=vim bin/rails credentials:edit --development
 ```
 
-It will promt up a config file for development envrionment. Here's a minimum example.
+It will pop up a config file for development environment. Here's a minimum example.
 
 ```yaml
 # you should register a mixin bot first at https://developers.mixin.one/dashboard
@@ -82,7 +82,7 @@ active_record_encryption:
 And setup another config file
 
 ```bash
-mv ./config/settings.yml ./config/settings.local.yml
+cp ./config/settings.yml ./config/settings.local.yml
 ```
 
 Generally you may just edit the `host` in the `settings.local.yml` to your local development url.

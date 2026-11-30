@@ -105,7 +105,7 @@ design system. The single source-of-truth is:
   partial; each has a thin wrapper in `UiHelper` (`render_button`,
   `render_chip`, `render_list_row`, `render_value_note`,
   `render_notification_card`, `render_skeleton`, `render_state_empty`,
-  `render_table`, `render_modal`, `render_dropdown`, `ui_input`, `ui_card`).
+  `render_modal`, `render_dropdown`, `ui_input`, `ui_card`).
 - **`app/assets/stylesheets/application.tailwind.css`** — the token layer
   (color, type, radius, spacing). No view should declare a new hex literal;
   register it in the token layer and consume it via Tailwind utilities.
@@ -119,7 +119,7 @@ design system. The single source-of-truth is:
 - **Ruby**: `# frozen_string_literal: true` at top of files; snake_case files/methods, PascalCase classes, `API::` namespace for API controllers; schema annotations via `annotaterb` with AASM `state` columns and counter caches on models.
 - **Services**: class with `.call` factory (see `ArticleSearchService`).
 - **Views**: reusable UI in `app/views/**/_*.html.erb` partials; block/slot patterns via `UiHelper` (`render_modal`, `render_dropdown`, etc.).
-- **Controllers**: concerns in `app/controllers/concerns/` (`Localizable`, `RenderingHelper`, `API::RenderingHelper`).
+- **Controllers**: concerns in `app/controllers/concerns/` (`Localizable`, `API::RenderingHelper`).
 - **Routes**: partials in `config/routes/*.rb`, loaded via `draw :name` in `config/routes.rb`.
 - **JS**: Stimulus controllers in `app/javascript/controllers/`; entry `app/javascript/application.js`.
 - **Comments**: sparse; schema comments auto-generated on models.
