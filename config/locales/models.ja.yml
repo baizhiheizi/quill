@@ -63,6 +63,7 @@ ja:
         name: 名称
         avatar: アバター
         biography: はじめに
+        email: メールアドレス
         default_bio: 何も記入されていません
         author_revenue_total: 作者収益（USD）
         reader_revenue_total: 読者収益（USD）

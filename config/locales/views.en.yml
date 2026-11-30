@@ -292,6 +292,19 @@ en:
   privacy_policy: Privary Policy
   verify: Verify
   reverify: Reverify
+  verify_email_subject: Verify your Quill email address
+  close: Close
+  free: Free
+  reply: Reply
+  draft: Draft
+  delete_article: Delete Article
+  edit_collection: Edit Collection
+  not_authorized: Not authorized
+  connect_wallet_modal_intro: Sign in with Mixin to read, write, and receive crypto rewards on Quill.
+  notifications:
+    unread: Unread
+    inbox:
+      default_title: Notification
   start_reading: Start reading
   select_crypto: Select Crypto
   press_enter_to_search_all_articles: Press Enter to search all articles

@@ -58,6 +58,10 @@ en:
           completed: Completed
         snapshot: Snapshot
       user:
+        name: Name
+        avatar: Avatar
+        biography: Biography
+        email: Email
         default_bio: Didn't leave anything
         author_revenue_total: Author Revenue(USD)
         reader_revenue_total: Reader Revenue(USD)
