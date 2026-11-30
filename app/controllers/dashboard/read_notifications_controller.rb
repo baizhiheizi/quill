@@ -5,11 +5,10 @@ class Dashboard::ReadNotificationsController < Dashboard::BaseController
   end
 
   def create
-    current_user.notifications.unread.each do |notification|
-      notification.mark_as_read!
-    rescue ActiveJob::SerializationError
-      notification.destroy!
-    end
+    # Noticed 3's bulk `mark_as_read` is a single UPDATE with no callbacks, so
+    # the per-row `ActiveJob::SerializationError` rescue this used to carry
+    # (a Noticed 1.x artifact) has nothing left to catch.
+    current_user.notifications.unread.mark_as_read
 
     redirect_to dashboard_notifications_path
   end
