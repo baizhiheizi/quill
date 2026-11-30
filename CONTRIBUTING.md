@@ -61,7 +61,7 @@ bun install
 EDITOR=vim bin/rails credentials:edit --development
 ```
 
-It will prompt up a config file for development environment. Here's a minimum example.
+It will pop up a config file for development environment. Here's a minimum example.
 
 ```yaml
 # you should register a mixin bot first at https://developers.mixin.one/dashboard
