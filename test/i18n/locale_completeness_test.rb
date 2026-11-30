@@ -44,6 +44,42 @@ class LocaleCompletenessTest < ActiveSupport::TestCase
     end
   end
 
+  # Keys the app renders via `t()` that the family-parity tests above cannot
+  # see: parity guards en's keys, but a key absent from EVERY locale (or
+  # defined only outside en) renders "translation missing" or a hardcoded
+  # English `default:` to readers. The profile-settings labels resolve
+  # through the `activerecord.attributes.user` namespace; the rest are
+  # top-level view/mailer keys.
+  USED_KEYS = %w[
+    close
+    free
+    reply
+    draft
+    delete_article
+    edit_collection
+    not_authorized
+    connect_wallet_modal_intro
+    verify_email_subject
+    notifications.unread
+    notifications.inbox.default_title
+    activerecord.attributes.user.name
+    activerecord.attributes.user.avatar
+    activerecord.attributes.user.biography
+    activerecord.attributes.user.email
+  ].freeze
+
+  LOCALES_ALL = %w[en ja zh-CN].freeze
+
+  LOCALES_ALL.each do |locale|
+    test "keys rendered by the app resolve in #{locale}" do
+      missing = USED_KEYS.reject do |key|
+        translation = I18n.t(key, locale: locale, raise: false).to_s
+        !translation.start_with?("Translation missing", "translation missing")
+      end
+      assert_empty missing, "#{locale} cannot resolve keys the app renders: #{missing.join(', ')}"
+    end
+  end
+
   private
 
   def leaf_keys(family, locale)

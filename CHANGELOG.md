@@ -201,6 +201,21 @@ real requirement is `rails >= 8.1.4`, not a json version.
 
 ### Corrections
 
+- **The profile form and several UI labels rendered "translation missing"** —
+  four `activerecord.attributes.user` labels (`name`, `avatar`, `biography`,
+  `email`) existed in zh-CN (and mostly ja) but not in `en`, so the default
+  locale rendered the raw missing-translation string on the profile-settings
+  form; `verify_email_subject` was defined only in zh-CN, so en/ja
+  verification emails carried the missing-translation text in their subject;
+  and `delete_article`, `edit_collection`, and `draft` had no definition in
+  any locale at all. A further set of rendered keys (`close`, `free`,
+  `reply`, `not_authorized`, `connect_wallet_modal_intro`, the
+  notification-card strings) existed nowhere and silently fell back to
+  hardcoded English through `default:`, leaking it to ja/zh-CN readers. All
+  of them are defined in all three locales now, the edit-collection page's
+  mobile topbar no longer reuses the "new collection" title, and
+  `LocaleCompletenessTest` pins every previously-missing key in en, ja, and
+  zh-CN (red-checked).
 - **A double-clicked Deliver on an admin bonus raised a 500** —
   `Admin::BonusesController#deliver` checked `drafted?` outside the lock, so
   two rapid POSTs both passed the check; the loser then ran `deliver!` inside

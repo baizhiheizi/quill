@@ -294,6 +294,18 @@ zh-CN:
   verify: 验证
   reverify: 重新验证
   verify_email_subject: 请验证您 Quill 帐号的 Email 地址
+  close: 关闭
+  free: 免费
+  reply: 回复
+  draft: 草稿
+  delete_article: 删除文章
+  edit_collection: 编辑合集
+  not_authorized: 无权访问
+  connect_wallet_modal_intro: 使用 Mixin 登录，在 Quill 阅读、写作并获得加密货币奖励。
+  notifications:
+    unread: 未读
+    inbox:
+      default_title: 通知
   start_reading: 开始阅读
   select_crypto: 选择加密货币
   press_enter_to_search_all_articles: 按回车键确认搜索所有文章
