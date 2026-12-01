@@ -4,56 +4,37 @@
     "labelling_after": 2290,
     "investigation_after": 2290
   },
-  "issues": [
-    {
-      "number": 2272,
-      "state": "commented",
-      "updated_at": "2026-11-22",
-      "note": "Posthog auto-filed MixinBot::ServerError: Mixin-side 5xx; by design; close recommended. wontfix in place. Awaiting maintainer close."
-    },
-    {
-      "number": 2286,
-      "state": "commented",
-      "updated_at": "2026-11-21",
-      "note": "Machine-filed failure report (2026-11-21 morning run). Informational; suggested close in monthly issue."
-    },
-    {
-      "number": 2289,
-      "state": "commented",
-      "updated_at": "2026-11-22",
-      "note": "CI pg health-check fix (workflow-file push refused, needs workflows perm). Issue has manual instructions; empty branch repo-assist/eng-pg-health-tcp-* deletable. Never retry the push."
-    }
-  ],
+  "issues": [],
   "fixes": [],
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-11-30",
-      "result": "#2327/#2328/#2329 merged 2026-11-30. New draft PR: i18n fix f0b49d1f on repo-assist/fix-i18n-missing-keys, number pending. Vigil lesson on #2329: verify the diff contains every change the PR text claims before creating any PR.",
-      "follow_up": "Capture the i18n PR number next run; watch its checks; verify description matches its actual diff."
+      "checked_at": "2026-12-01",
+      "result": "i18n fix merged as #2330. New draft PR: snapshot/locale gating tests on repo-assist/test-article-snapshot-gating (branch commit b2150f57), number pending. Vigil lesson stands: verify the diff contains every change the PR text claims before creating any PR.",
+      "follow_up": "Capture the snapshot-gating PR number next run; watch its checks; verify description matches its actual diff."
     },
     {
       "area": "dependencies",
-      "checked_at": "2026-11-29",
-      "result": "No Dependabot PRs open; lockfile current (addressable 2.10.0, noticed 3.2.0, pagy 43.8.7, posthog-rails 3.27.0, aws-sdk-s3 1.245.2, selenium-webdriver 4.54.0). Majors queued: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
+      "checked_at": "2026-12-01",
+      "result": "Dependabot merged since last check: pagy 43.8.8 (#2332), puma 8.1.3 (#2333), posthog-rails 3.27.3 (#2331). Majors queued: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
       "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
     },
     {
       "area": "tests",
-      "checked_at": "2026-11-30",
-      "result": "i18n branch: 1795 runs / 0 failures / 1 by-design skip, 5916 assertions; used-key pin red-checked; rubocop + zeitwerk clean; DS lint at 42 baseline. bin/rails test needs bun on PATH (mise installs bun/1.3.14/bin).",
-      "follow_up": null
+      "checked_at": "2026-12-01",
+      "result": "Coverage sweep done: every concern/service/lib has tests (split-file conventions checked); only gaps are TwitterBot (consumer is unreachable sessions#twitter) and rich_text_content (exercised indirectly). Suite 1803 runs / 0 failures / 1 skip, 5934 assertions. bin/rails test needs bun on PATH.",
+      "follow_up": "Testing dimension discharged; do not re-sweep without new code landing."
     },
     {
       "area": "code",
-      "checked_at": "2026-11-30",
-      "result": "i18n survey 2026-11-30 fixed the 15-key gap class (see repo_assist_prs); left alone: ja untranslated fallbacks, admin en-only, zh-CN confirm_unsubscribe dead. Other fresh dims clean: scoping, silent rescues, dynamic keys.",
+      "checked_at": "2026-12-01",
+      "result": "Fixture rich-text bodies carry a trailing YAML newline: byte-unstable under ActionText serialize dirty-compare, so content.changed? is always true on fresh fixture loads. Production rows are stable; app gating correct. Documented in test helper comment; avoid editing rich_texts.yml raw bodies.",
       "follow_up": "Do not re-file deliberately-left i18n items without a maintainer ask."
     },
     {
       "area": "docs",
       "checked_at": "2026-11-29",
-      "result": "Docs sweep merged as #2329 (five fixes; maintainer added the missing exec-bit commit + CONTRIBUTING verb fix).",
+      "result": "Docs sweep merged as #2329. Test-only PRs carry no changelog entry (verified against 46ba8a3a convention).",
       "follow_up": null
     },
     {
@@ -64,14 +45,14 @@
     },
     {
       "area": "release",
-      "checked_at": "2026-11-24",
-      "result": "RESOLVED: maintainer cut release-2026-11-24-5455bb8-45316253685. Never trigger Release: it deploys to production.",
-      "follow_up": null
+      "checked_at": "2026-12-01",
+      "result": "~30 commits unreleased since release-2026-11-24-5455bb8 incl. user-facing fixes #2330/#2324/#2321; changelog Corrections/Performance verified current. Release recommendation queued in December monthly issue. Never trigger Release: it deploys to production.",
+      "follow_up": "Watch whether maintainer cuts a release this month."
     },
     {
       "area": "ci",
-      "checked_at": "2026-11-30",
-      "result": "Main green at 7fb7c97f (Check run 46335411647, 2026-11-30). #2289 carries the TCP-forcing pg health-check patch (workflows perm blocked). Never edit shared/runtime.md; never retry workflow-file pushes.",
+      "checked_at": "2026-12-01",
+      "result": "Maintainer closed #2289 WITHOUT applying the TCP health-check patch - check.yml still has bare pg_isready. Do not re-propose unprompted. Never edit shared/runtime.md; never retry workflow-file pushes. Main green at Dependabot chain #2331/#2333.",
       "follow_up": null
     },
     {
@@ -82,8 +63,8 @@
     },
     {
       "area": "hygiene",
-      "checked_at": "2026-11-26",
-      "result": "Stale remote branches re-verified present 2026-11-26: repo-assist/improve-ci-dependency-install-retry-* (two) + empty repo-assist/eng-pg-health-tcp-fae6c15d167e042e. Housekeeping items in monthly issue.",
+      "checked_at": "2026-12-01",
+      "result": "Stale remote branches re-verified present 2026-12-01: repo-assist/improve-ci-dependency-install-retry-* (two) + empty repo-assist/eng-pg-health-tcp-fae6c15d167e042e. Housekeeping item carried into December monthly issue.",
       "follow_up": null
     }
   ],
@@ -91,23 +72,23 @@
   "priorities": [
     {
       "task": 6,
-      "item": "Watch the new i18n fix PR (repo-assist/fix-i18n-missing-keys) until merged; capture its number",
-      "note": "Verify description matches actual diff (vigil checks this). #2327/#2328/#2329 merged - no longer tracked."
+      "item": "Watch snapshot-gating test PR until merged; capture its number",
+      "note": "Branch repo-assist/test-article-snapshot-gating (commit b2150f57). Verify description matches actual diff. i18n PR #2330 merged - no longer tracked."
     },
     {
       "task": 2,
       "item": "Watch posthog/vigil auto-filed issues; triage with EXISTING labels only",
-      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). #2272/#2286 recommended for close in monthly issue."
+      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). #2272/#2286/#2289 all closed by maintainer 2026-11-30 - resolved."
     },
     {
       "task": 10,
       "item": "Twitter connect flow: maintainer decision",
-      "note": "sessions#twitter unreachable - catch-all shadows it (routes.rb:21 vs 27). Do not change routing unilaterally."
+      "note": "sessions#twitter unreachable - catch-all shadows it (routes.rb:21 vs 27). November issue closed without answer; carried into December monthly issue. Do not change routing unilaterally; no re-raise beyond the monthly issue."
     },
     {
       "task": 10,
-      "item": "Feed sort stored column: ask maintainer",
-      "note": "In monthly issue since 2026-10-23. Do not re-propose rejected items without a maintainer ask."
+      "item": "Feed sort stored column: maintainer decision",
+      "note": "Carried into December monthly issue unchanged. Do not re-propose elsewhere without a maintainer ask."
     }
   ]
 }
