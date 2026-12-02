@@ -1,34 +1,34 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 2290,
-    "investigation_after": 2290
+    "labelling_after": 2334,
+    "investigation_after": 2334
   },
   "issues": [],
   "fixes": [],
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-12-01",
-      "result": "i18n fix merged as #2330. New draft PR: snapshot/locale gating tests on repo-assist/test-article-snapshot-gating (branch commit b2150f57), number pending. Vigil lesson stands: verify the diff contains every change the PR text claims before creating any PR.",
-      "follow_up": "Capture the snapshot-gating PR number next run; watch its checks; verify description matches its actual diff."
-    },
-    {
-      "area": "dependencies",
-      "checked_at": "2026-12-01",
-      "result": "Dependabot merged since last check: pagy 43.8.8 (#2332), puma 8.1.3 (#2333), posthog-rails 3.27.3 (#2331). Majors queued: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
-      "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
+      "checked_at": "2026-12-02",
+      "result": "Yesterday's snapshot-gating PR never existed: branch/commit b2150f57 never pushed, PR never created, temp-ID left unresolved in issue #2334. Recreated 2026-12-02: 8 pins on repo-assist/test-article-snapshot-gating (commit df593dde), draft PR declared (aw_gating), number pending.",
+      "follow_up": "Capture the real PR number next run (it is the open [repo-assist] PR); watch its checks. Record a PR only after create_pull_request succeeds and the committed diff matches the PR text."
     },
     {
       "area": "tests",
-      "checked_at": "2026-12-01",
-      "result": "Coverage sweep done: every concern/service/lib has tests (split-file conventions checked); only gaps are TwitterBot (consumer is unreachable sessions#twitter) and rich_text_content (exercised indirectly). Suite 1803 runs / 0 failures / 1 skip, 5934 assertions. bin/rails test needs bun on PATH.",
-      "follow_up": "Testing dimension discharged; do not re-sweep without new code landing."
+      "checked_at": "2026-12-02",
+      "result": "Full suite 1803 runs / 0 failures / 1 skip / 5935 assertions incl. the 8 recreated gating pins. Runner has no bun/yarn/pnpm: bare bin/rails test dies in cssbundling's test:prepare hook (its npm fallback left node_modules + package-lock.json; cleaned up). Use SKIP_CSS_BUILD=1.",
+      "follow_up": "Always run the suite with SKIP_CSS_BUILD=1 in this environment."
+    },
+    {
+      "area": "dependencies",
+      "checked_at": "2026-12-02",
+      "result": "Zero open PRs of any kind (Dependabot queue fully merged through #2335/#2336). Majors still queued for maintainer decision: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
+      "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
     },
     {
       "area": "code",
       "checked_at": "2026-12-01",
-      "result": "Fixture rich-text bodies carry a trailing YAML newline: byte-unstable under ActionText serialize dirty-compare, so content.changed? is always true on fresh fixture loads. Production rows are stable; app gating correct. Documented in test helper comment; avoid editing rich_texts.yml raw bodies.",
+      "result": "Fixture rich-text bodies carry a trailing YAML newline: byte-unstable under ActionText serialize dirty-compare, so content.changed? is always true on fresh fixture loads; production rows written through content= are stable. See article_gating_test.rb setup; leave rich_texts.yml raw bodies alone.",
       "follow_up": "Do not re-file deliberately-left i18n items without a maintainer ask."
     },
     {
@@ -72,18 +72,18 @@
   "priorities": [
     {
       "task": 6,
-      "item": "Watch snapshot-gating test PR until merged; capture its number",
-      "note": "Branch repo-assist/test-article-snapshot-gating (commit b2150f57). Verify description matches actual diff. i18n PR #2330 merged - no longer tracked."
+      "item": "Capture the snapshot-gating PR number and watch its checks",
+      "note": "Draft PR created 2026-12-02 from repo-assist/test-article-snapshot-gating (commit df593dde). Next run: it is the open [repo-assist] PR - record its number, verify checks green, confirm description matches the one-file diff."
     },
     {
       "task": 2,
       "item": "Watch posthog/vigil auto-filed issues; triage with EXISTING labels only",
-      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). #2272/#2286/#2289 all closed by maintainer 2026-11-30 - resolved."
+      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comment on #2334 (2026-12-01) is machine triage, not a maintainer instruction."
     },
     {
       "task": 10,
       "item": "Twitter connect flow: maintainer decision",
-      "note": "sessions#twitter unreachable - catch-all shadows it (routes.rb:21 vs 27). November issue closed without answer; carried into December monthly issue. Do not change routing unilaterally; no re-raise beyond the monthly issue."
+      "note": "sessions#twitter unreachable - catch-all shadows it (routes.rb:21 vs 27). Carried into December monthly issue. Do not change routing unilaterally; no re-raise beyond the monthly issue."
     },
     {
       "task": 10,
