@@ -200,7 +200,7 @@ GEM
       fiber-annotation
       fiber-local (~> 1.1)
       json
-    crass (1.0.8)
+    crass (1.0.9)
     cssbundling-rails (1.4.3)
       railties (>= 6.0.0)
     date (3.6.0)
@@ -494,10 +494,10 @@ GEM
     pghero (4.1.0)
       activerecord (>= 7.2)
     pkg-config (1.6.7)
-    posthog-rails (3.27.5)
-      posthog-ruby (= 3.35.5)
+    posthog-rails (3.27.9)
+      posthog-ruby (= 3.37.1)
       railties (>= 5.2.0)
-    posthog-ruby (3.35.5)
+    posthog-ruby (3.37.1)
       concurrent-ruby (~> 1)
     pp (0.6.4)
       prettyprint
@@ -870,7 +870,7 @@ CHECKSUMS
   config (5.6.1) sha256=a9f0f0f9ffa6d12d43147a3fa1ab8486fe484c3098a350c6a2e0f32430e0d1cc
   connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
-  crass (1.0.8) sha256=7a0145c7a2c59f8e7923b3a69ce819c444823a00a5127d805298fea13be24efe
+  crass (1.0.9) sha256=5d39d4246b0b2d42abf3af08dde783c0d1015d3e7dbec0e764bbf0c61baa215c
   cssbundling-rails (1.4.3) sha256=53aecd5a7d24ac9c8fcd92975acd0e830fead4ee4583d3d3d49bb64651946e41
   date (3.6.0) sha256=18ac945c4e24ebd93534f8eab8c2fd8c5604b3e977105b3798d62a1e8d27b580
   debug (1.11.1) sha256=2e0b0ac6119f2207a6f8ac7d4a73ca8eb4e440f64da0a3136c30343146e952b6
@@ -994,8 +994,8 @@ CHECKSUMS
   pg (1.7.0-x86_64-linux-musl) sha256=0c9bc93b6e0aca2a5b07daef00b7ec4f9882bfe21ef3872b4371f8ecffe1f1e1
   pghero (4.1.0) sha256=e8000515afa825171c27648a1deae267864e054348efe2720d9186c2d2dac3de
   pkg-config (1.6.7) sha256=0415eff78595da55a60d1ba4e9098572c73afbe6b4c06ec50ded1972f1e1070b
-  posthog-rails (3.27.5) sha256=c2e8a689dc212302404c79645a95d63e64e9915b4e087d95628c38ef9b290563
-  posthog-ruby (3.35.5) sha256=e9cdec3c39b6eade5bd876c44e174190315eb93bd509838778709ca084174dd8
+  posthog-rails (3.27.9) sha256=5472394e83204585c97d6f16e0573ee7c00be64be2c071e284335246a2ef4c54
+  posthog-ruby (3.37.1) sha256=e96121ecc9472bddcf8f57857bdeaf02a85e0597dd8b1236fe59a5a2e1bfbd0e
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
   prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4
   prism (2.1.0) sha256=1c0a7c6dea0e93183390fb123f007564dbe663198e2f86ad87204151147601f3
