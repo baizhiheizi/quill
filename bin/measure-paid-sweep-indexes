@@ -1,0 +1,184 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Measures whether `Orders::BatchDistributeJob`'s recurring sweep —
+# `Order.paid.find_in_batches`, dispatched every 10 minutes by Solid Queue's
+# `orders_batch_distribute_job` recurring task — uses the partial index
+# `AddPaidOrdersSweepIndexToOrders` added, and what the planner does with
+# and without it.
+#
+# Like `bin/measure-feed-indexes` and `bin/measure-trace-id-indexes`, this
+# seeds a synthetic dataset large enough for the planner to have a choice
+# (test fixtures are too small), runs `EXPLAIN (ANALYZE, BUFFERS)` on the
+# queries the sweep actually issues, and prints the two plans side by side:
+#
+#   orders.sweep_first_page  `find_in_batches`' first batch:
+#                            `WHERE state = 'paid' ORDER BY id LIMIT 100`.
+#   orders.sweep_next_page   every later batch adds the cursor:
+#                            `WHERE state = 'paid' AND id > ? ORDER BY id
+#                            LIMIT 100`.
+#   orders.find_by_trace_id  Control scenario: `Orders::DistributeJob`'s
+#                            per-order lookup, served by the existing
+#                            `index_orders_on_trace_id` — it should keep the
+#                            same plan in both passes.
+#
+# The seeded state mix mirrors production: orders leave `paid` for
+# `completed` (the normal path) or `stale` (payment never landed), so the
+# paid set is a tiny fraction of lifetime purchases. Without the index the
+# sweep seq-scans the whole table to find those rows — the cost grows with
+# every sale ever made, renewed every 10 minutes.
+#
+# Everything happens inside a transaction that is rolled back at the end, so
+# the test database is left exactly as it was found. The partial index is
+# dropped and re-created inside that same transaction (as `CREATE INDEX`,
+# matching the migration — only `CONCURRENTLY` is banned there), and the
+# migration's `ANALYZE` is repeated after creating it so the planner sees
+# index statistics the way a freshly migrated database does.
+#
+#   bin/measure-paid-sweep-indexes
+#   ORDERS=120000 USERS=400 PAID=24 bin/measure-paid-sweep-indexes
+#
+# Not run in CI: it writes hundreds of thousands of rows and depends on the
+# planner's choices, which vary between Postgres versions.
+
+ENV["RAILS_ENV"] = "test"
+
+require_relative "../config/environment"
+
+ORDERS = Integer(ENV.fetch("ORDERS", "40_000"))
+PAID = Integer(ENV.fetch("PAID", "12"))
+STALE_MODULUS = Integer(ENV.fetch("STALE_MODULUS", "50"))
+ARTICLES = Integer(ENV.fetch("ARTICLES", "400"))
+USERS = Integer(ENV.fetch("USERS", "400"))
+
+# The buyer derivation below keeps every (buy_article, buyer, item) pair
+# distinct only while the generated series never wraps both cycles: the
+# partial unique index idx_orders_buyer_item_type_unique would reject a
+# repeat purchase. Raise USERS (or ARTICLES) together with ORDERS to scale
+# past ARTICLES * USERS rows.
+if ORDERS > ARTICLES * USERS
+  abort "ORDERS=#{ORDERS} exceeds ARTICLES * USERS=#{ARTICLES * USERS}; raise USERS or ARTICLES"
+end
+
+# The index this script measures. It must exist in the schema for the
+# "with" pass to mean anything.
+CANDIDATE = "index_orders_on_state_paid"
+
+# `Orders::DistributeJob`'s per-order lookup (control).
+TRACE_LOOKUP = "SELECT orders.* FROM orders WHERE orders.trace_id = '%s' LIMIT 1"
+
+def seed!(conn)
+  conn.execute("TRUNCATE taggings, orders, articles, users RESTART IDENTITY CASCADE")
+  conn.execute(<<~SQL)
+    INSERT INTO users (id, name, created_at, updated_at)
+    SELECT g, 'buyer ' || g, now(), now() FROM generate_series(1, #{USERS}) g
+  SQL
+  conn.execute(<<~SQL)
+    INSERT INTO articles (id, author_id, state, price, published_at, created_at, updated_at, uuid)
+    SELECT g, 1, 'published', 10.0, now(), now(), now(), gen_random_uuid()
+    FROM generate_series(1, #{ARTICLES}) g
+  SQL
+  conn.execute(<<~SQL)
+    INSERT INTO orders (item_type, item_id, buyer_id, seller_id, order_type, state,
+                        total, value_btc, value_usd, asset_id, trace_id, created_at, updated_at)
+    SELECT 'Article',
+           1 + (g % #{ARTICLES}),
+           -- The partial unique index on (order_type, buyer_id, item_type,
+           -- item_id) forbids a buyer buying the same article twice, so even
+           -- rows (buy_article) derive the buyer from the quotient: each
+           -- (item, buyer) pair occurs at most once.
+           CASE WHEN g % 2 = 0 THEN 1 + ((g / #{ARTICLES}) % #{USERS}) ELSE 1 + (g % #{USERS}) END,
+           1,
+           g % 2, -- buy_article / reward_article mix
+           -- Production's shape: the sweep's paid set is a handful of rows
+           -- (missed dispatches recover within one sweep), completed dominates
+           -- lifetime volume, stale is the rare payment that never landed.
+           CASE WHEN g > #{ORDERS} - #{PAID} THEN 'paid'
+                WHEN g % #{STALE_MODULUS} = 0 THEN 'stale'
+                ELSE 'completed' END,
+           10.0, (g % 100)::numeric / 10000, 1.5,
+           gen_random_uuid(),
+           gen_random_uuid(),
+           now() - (g || ' minutes')::interval,
+           now()
+    FROM generate_series(1, #{ORDERS}) g
+  SQL
+  conn.execute("ANALYZE orders")
+end
+
+def drop_candidate!(conn)
+  conn.execute("DROP INDEX IF EXISTS #{CANDIDATE}")
+end
+
+def create_candidate!(conn)
+  conn.execute("CREATE INDEX #{CANDIDATE} ON orders (id) WHERE (state = 'paid')")
+  # The migration ends with `ANALYZE`; repeat it here so the freshly created
+  # index has statistics and the "with" pass shows the plan a freshly
+  # migrated database would.
+  conn.execute("ANALYZE orders")
+end
+
+def measure(conn, sql)
+  conn.execute(sql) # warm the cache so the timing compares plans, not cold disk
+  plan = conn.select_all("EXPLAIN (ANALYZE, BUFFERS) #{sql}").rows.flatten.join("\n")
+  {
+    ms: plan[/Execution Time: ([\d.]+) ms/, 1].to_f,
+    buffers: plan[/Buffers: shared hit=(\d+)/, 1].to_i,
+    scans: plan.scan(/(?:Seq Scan on \S+|Index Scan(?: Backward)? using \S+|Bitmap Index Scan on \S+|Bitmap Heap Scan on \S+)/).uniq.join(" | ")
+  }
+end
+
+conn = ActiveRecord::Base.connection
+results = {}
+orders_count = paid_count = 0
+
+begin
+  conn.transaction do
+    seed!(conn)
+    orders_count = conn.select_value("SELECT COUNT(*) FROM orders")
+    paid_count = conn.select_value("SELECT COUNT(*) FROM orders WHERE state = 'paid'")
+
+    # Pin the probes after seeding: the sweep pages through the seeded paid
+    # set (its cursor starts at 0 and walks past the highest paid id), and
+    # the control probe is an existing trace like the distribution path
+    # resolves.
+    cursor = conn.select_value("SELECT COALESCE(MAX(id), 0) / 2 FROM orders WHERE state = 'paid'")
+    trace_probe = conn.select_value("SELECT trace_id::text FROM orders ORDER BY id DESC LIMIT 1")
+    queries = {
+      "orders.sweep_first_page" =>
+        "SELECT orders.* FROM orders WHERE orders.state = 'paid' ORDER BY orders.id ASC LIMIT 100",
+      "orders.sweep_next_page" =>
+        "SELECT orders.* FROM orders WHERE orders.state = 'paid' AND orders.id > #{cursor} " \
+        "ORDER BY orders.id ASC LIMIT 100",
+      "orders.find_by_trace_id" => format(TRACE_LOOKUP, trace_probe)
+    }
+
+    drop_candidate!(conn)
+    without = queries.transform_values { |sql| measure(conn, sql) }
+
+    create_candidate!(conn)
+    with = queries.transform_values { |sql| measure(conn, sql) }
+
+    results = { without: without, with: with }
+
+    raise ActiveRecord::Rollback
+  end
+rescue ActiveRecord::Rollback
+  # The rollback is the point: the test database is left untouched.
+end
+
+puts "paid-sweep index measurement — #{orders_count} orders (#{paid_count} paid, the sweep's working set), #{ARTICLES} articles"
+puts "All rows seeded and rolled back inside a transaction; the test database is unchanged."
+puts
+
+results[:without].each_key do |name|
+  before = results[:without][name]
+  after = results[:with][name]
+  ratio = before[:ms].zero? ? "n/a" : format("%.1fx", before[:ms] / after[:ms])
+
+  puts "── #{name}"
+  puts format("   without index: %8.2f ms  hit=%-6d %s", before[:ms], before[:buffers], before[:scans])
+  puts format("   with index:    %8.2f ms  hit=%-6d %s", after[:ms], after[:buffers], after[:scans])
+  puts format("   -> %s", ratio)
+  puts
+end

@@ -76,9 +76,10 @@ bin/benchmark article_search       # hot-path scenarios (filter by name)
 bin/measure-frontend-efficiency    # bundle sizes, lazy-loading & motion coverage, listener-leak sweep
 bin/measure-feed-indexes           # EXPLAIN plans for the feed's hot queries, with and without the feed indexes
 bin/measure-trace-id-indexes       # EXPLAIN plans for the payment-critical trace_id lookups, with and without the trace_id indexes
+bin/measure-paid-sweep-indexes     # EXPLAIN plans for the 10-minute paid-orders sweep, with and without the partial state index
 ```
 
-All are stdlib-only and not run in CI. `measure-frontend-efficiency` gracefully reports `not built` / `null` when `app/assets/builds/` or `node_modules/` are absent; see `test/benchmarks/README.md` for env vars and limitations. `measure-feed-indexes` seeds a synthetic dataset inside a transaction it rolls back, so the test database is left untouched.
+All are stdlib-only and not run in CI. `measure-frontend-efficiency` gracefully reports `not built` / `null` when `app/assets/builds/` or `node_modules/` are absent; see `test/benchmarks/README.md` for env vars and limitations. `measure-feed-indexes` and `measure-paid-sweep-indexes` seed a synthetic dataset inside a transaction they roll back, so the test database is left untouched.
 
 ### Lint & build assets
 

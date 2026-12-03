@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_21_192737) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -338,6 +338,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_192737) do
     t.index ["asset_id"], name: "index_orders_on_asset_id"
     t.index ["buyer_id"], name: "index_orders_on_buyer_id"
     t.index ["citer_type", "citer_id"], name: "index_orders_on_citer_type_and_citer_id"
+    t.index ["id"], name: "index_orders_on_state_paid", where: "((state)::text = 'paid'::text)"
     t.index ["item_type", "item_id"], name: "index_orders_on_item_type_and_item_id"
     t.index ["order_type", "buyer_id", "item_type", "item_id"], name: "idx_orders_buyer_item_type_unique", unique: true, where: "(order_type = ANY (ARRAY[0, 3]))"
     t.index ["seller_id"], name: "index_orders_on_seller_id"
