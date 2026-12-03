@@ -9,15 +9,21 @@
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-12-02",
-      "result": "Yesterday's snapshot-gating PR never existed: branch/commit b2150f57 never pushed, PR never created, temp-ID left unresolved in issue #2334. Recreated 2026-12-02: 8 pins on repo-assist/test-article-snapshot-gating (commit df593dde), draft PR declared (aw_gating), number pending.",
-      "follow_up": "Capture the real PR number next run (it is the open [repo-assist] PR); watch its checks. Record a PR only after create_pull_request succeeds and the committed diff matches the PR text."
+      "checked_at": "2026-12-03",
+      "result": "Snapshot/locale gating pins merged as #2337 (verified on main). New PR declared 2026-12-03: perf sweep index from repo-assist/perf-paid-orders-sweep-index (commit aac24ce9), temp-ID aw_sweep_idx, number pending.",
+      "follow_up": "Capture the sweep-index PR number next run and watch its checks. Record a PR only after create_pull_request succeeds and the committed diff matches the PR text."
     },
     {
       "area": "tests",
-      "checked_at": "2026-12-02",
-      "result": "Full suite 1803 runs / 0 failures / 1 skip / 5935 assertions incl. the 8 recreated gating pins. Runner has no bun/yarn/pnpm: bare bin/rails test dies in cssbundling's test:prepare hook (its npm fallback left node_modules + package-lock.json; cleaned up). Use SKIP_CSS_BUILD=1.",
+      "checked_at": "2026-12-03",
+      "result": "Full suite 1804 runs / 0 failures / 1 by-design skip (+1 run vs 12-02: new paid_orders_sweep_index_test). Runner has no bun/yarn/pnpm: bare bin/rails test dies in cssbundling's test:prepare hook (its npm fallback left node_modules + package-lock.json; cleaned up). Use SKIP_CSS_BUILD=1.",
       "follow_up": "Always run the suite with SKIP_CSS_BUILD=1 in this environment."
+    },
+    {
+      "area": "performance",
+      "checked_at": "2026-12-03",
+      "result": "One gap found, now a PR: the every-10-min BatchDistributeJob sweep seq-scanned all orders (no state index); partial (id) WHERE state='paid' index measured ~943x at 160k orders; measure script added. Other survey items remain maintainer calls (feed sort, Grover, CSP).",
+      "follow_up": "Watch annotaterb currency after merge (orders family only refreshed; trgm drift pre-exists on main)."
     },
     {
       "area": "dependencies",
@@ -34,19 +40,13 @@
     {
       "area": "docs",
       "checked_at": "2026-11-29",
-      "result": "Docs sweep merged as #2329. Test-only PRs carry no changelog entry (verified against 46ba8a3a convention).",
+      "result": "Docs sweep merged as #2329. Test-only PRs carry no changelog entry (verified against 46ba8a3a convention). AGENTS.md benchmark list updated 2026-12-03 with bin/measure-paid-sweep-indexes.",
       "follow_up": null
     },
     {
-      "area": "performance",
-      "checked_at": "2026-11-29",
-      "result": "Survey discharged; feed sort stored column still a maintainer decision; Grover authenticate! 500-vs-403 a maintainer call; CSP gated on sanitizer approach settling.",
-      "follow_up": "Do not re-propose rejected items without a maintainer ask."
-    },
-    {
       "area": "release",
-      "checked_at": "2026-12-01",
-      "result": "~30 commits unreleased since release-2026-11-24-5455bb8 incl. user-facing fixes #2330/#2324/#2321; changelog Corrections/Performance verified current. Release recommendation queued in December monthly issue. Never trigger Release: it deploys to production.",
+      "checked_at": "2026-12-03",
+      "result": "~30 commits unreleased since release-2026-11-24-5455bb8 incl. user-facing fixes #2330/#2324/#2321, perf PRs #2325-#2328, gating pins #2337; recommendation re-stated in December issue. Never trigger Release: it deploys to production.",
       "follow_up": "Watch whether maintainer cuts a release this month."
     },
     {
@@ -72,8 +72,8 @@
   "priorities": [
     {
       "task": 6,
-      "item": "Capture the snapshot-gating PR number and watch its checks",
-      "note": "Draft PR created 2026-12-02 from repo-assist/test-article-snapshot-gating (commit df593dde). Next run: it is the open [repo-assist] PR - record its number, verify checks green, confirm description matches the one-file diff."
+      "item": "Capture the sweep-index PR number and watch its checks",
+      "note": "Perf PR declared 2026-12-03 from repo-assist/perf-paid-orders-sweep-index (commit aac24ce9), temp-ID aw_sweep_idx. Next run: record its number, verify checks green, confirm description matches the diff (migration + measure script + test/db guard + AGENTS.md + orders-family annotations)."
     },
     {
       "task": 2,
