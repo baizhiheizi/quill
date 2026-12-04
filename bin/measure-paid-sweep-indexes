@@ -4,23 +4,47 @@
 # Measures whether `Orders::BatchDistributeJob`'s recurring sweep —
 # `Order.paid.find_in_batches`, dispatched every 10 minutes by Solid Queue's
 # `orders_batch_distribute_job` recurring task — uses the partial index
-# `AddPaidOrdersSweepIndexToOrders` added, and what the planner does with
+# `AddPaidOrdersSweepIndexToOrders`, and what the planner does with
 # and without it.
+#
+# The job runs its batches under the connection's `unprepared_statement`
+# mode, so the application sends literals (`WHERE state = 'paid'`) that are
+# planned fresh on every execution. Those are the `orders.sweep_*` probes.
+# The script also measures the parameterised shape Rails would issue without
+# that guard, because it is the reason the guard exists: Rails prepares named
+# statements by default, a named statement falls back to a generic,
+# parameter-blind plan once Postgres starts considering one (six plannings on
+# a pooled connection whose workers live forever), and a generic plan cannot
+# prove `state = $1` implies the partial index's `WHERE state = 'paid'`
+# predicate — the sweep falls back to walking `orders_pkey`, with any index
+# shape. The `orders.sweep_*_prepared` probes PREPARE each statement, EXECUTE
+# it past that switch point, and report the plan the next execution uses
+# together with `pg_prepared_statements`' custom/generic counters
+# (PostgreSQL 17+; reported as n/a on older servers).
 #
 # Like `bin/measure-feed-indexes` and `bin/measure-trace-id-indexes`, this
 # seeds a synthetic dataset large enough for the planner to have a choice
 # (test fixtures are too small), runs `EXPLAIN (ANALYZE, BUFFERS)` on the
-# queries the sweep actually issues, and prints the two plans side by side:
+# queries, and prints the two plans side by side:
 #
-#   orders.sweep_first_page  `find_in_batches`' first batch:
-#                            `WHERE state = 'paid' ORDER BY id LIMIT 100`.
-#   orders.sweep_next_page   every later batch adds the cursor:
-#                            `WHERE state = 'paid' AND id > ? ORDER BY id
-#                            LIMIT 100`.
-#   orders.find_by_trace_id  Control scenario: `Orders::DistributeJob`'s
-#                            per-order lookup, served by the existing
-#                            `index_orders_on_trace_id` — it should keep the
-#                            same plan in both passes.
+#   orders.sweep_first_page             `find_in_batches`' first batch, the
+#                                       literal text the job sends:
+#                                       `WHERE state = 'paid' ORDER BY id
+#                                       LIMIT 100`.
+#   orders.sweep_next_page              every later batch adds the cursor:
+#                                       `WHERE state = 'paid' AND id > ?
+#                                       ORDER BY id LIMIT 100`.
+#   orders.sweep_first_page_prepared    the first page as Rails would
+#                                       prepare it (`state = $1`); expect
+#                                       the generic fallback in steady
+#                                       state.
+#   orders.sweep_next_page_prepared     the cursor page likewise.
+#   orders.find_by_trace_id             Control scenario:
+#                                       `Orders::DistributeJob`'s per-order
+#                                       lookup, served by the existing
+#                                       `index_orders_on_trace_id` — it
+#                                       should keep the same plan in both
+#                                       passes.
 #
 # The seeded state mix mirrors production: orders leave `paid` for
 # `completed` (the normal path) or `stale` (payment never landed), so the
@@ -50,6 +74,11 @@ PAID = Integer(ENV.fetch("PAID", "12"))
 STALE_MODULUS = Integer(ENV.fetch("STALE_MODULUS", "50"))
 ARTICLES = Integer(ENV.fetch("ARTICLES", "400"))
 USERS = Integer(ENV.fetch("USERS", "400"))
+
+# Postgres starts considering the generic plan at the sixth planning of a
+# named statement; six plain executions before the reported EXPLAIN
+# reproduce the steady state a pooled connection reaches.
+PREPARED_EXECUTIONS = 6
 
 # The buyer derivation below keeps every (buy_article, buyer, item) pair
 # distinct only while the generated series never wraps both cycles: the
@@ -128,6 +157,45 @@ def measure(conn, sql)
   }
 end
 
+def plan_cache_counters(conn, name)
+  # pg_prepared_statements grew custom/generic counters in PostgreSQL 17;
+  # probe information_schema first so older servers degrade to n/a instead of
+  # erroring inside the seed transaction.
+  supported = conn.select_value(<<~SQL.squish).to_i == 2
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = 'pg_catalog' AND table_name = 'pg_prepared_statements'
+      AND column_name IN ('custom_plans', 'generic_plans')
+  SQL
+  return "n/a (needs PostgreSQL 17+)" unless supported
+
+  row = conn.select_one("SELECT custom_plans, generic_plans FROM pg_prepared_statements " \
+                        "WHERE name = #{conn.quote(name)}")
+  kind = row["generic_plans"].to_i.positive? ? "generic" : "custom"
+  "#{kind} (custom=#{row['custom_plans']}, generic=#{row['generic_plans']})"
+end
+
+def measure_prepared(conn, name, prepare_sql, params_sql)
+  conn.execute(prepare_sql)
+  # Warm the cache, then run past the generic-plan switch point before
+  # reporting: production sweeps share the named statement across runs on
+  # pooled connections, so steady state is what matters.
+  conn.execute("EXECUTE #{name} (#{params_sql})")
+  (PREPARED_EXECUTIONS - 1).times { conn.execute("EXECUTE #{name} (#{params_sql})") }
+  plan = conn.select_all("EXPLAIN (ANALYZE, BUFFERS) EXECUTE #{name} (#{params_sql})").rows.flatten.join("\n")
+  {
+    ms: plan[/Execution Time: ([\d.]+) ms/, 1].to_f,
+    buffers: plan[/Buffers: shared hit=(\d+)/, 1].to_i,
+    scans: plan.scan(/(?:Seq Scan on \S+|Index Scan(?: Backward)? using \S+|Bitmap Index Scan on \S+|Bitmap Heap Scan on \S+)/).uniq.join(" | "),
+    plan_cache: plan_cache_counters(conn, name)
+  }
+ensure
+  begin
+    conn.execute("DEALLOCATE #{name}")
+  rescue ActiveRecord::StatementInvalid
+    nil
+  end
+end
+
 conn = ActiveRecord::Base.connection
 results = {}
 orders_count = paid_count = 0
@@ -144,20 +212,46 @@ begin
     # resolves.
     cursor = conn.select_value("SELECT COALESCE(MAX(id), 0) / 2 FROM orders WHERE state = 'paid'")
     trace_probe = conn.select_value("SELECT trace_id::text FROM orders ORDER BY id DESC LIMIT 1")
-    queries = {
-      "orders.sweep_first_page" =>
-        "SELECT orders.* FROM orders WHERE orders.state = 'paid' ORDER BY orders.id ASC LIMIT 100",
-      "orders.sweep_next_page" =>
-        "SELECT orders.* FROM orders WHERE orders.state = 'paid' AND orders.id > #{cursor} " \
+    first_page =
+      "SELECT orders.* FROM orders WHERE orders.state = 'paid' ORDER BY orders.id ASC LIMIT 100"
+    next_page =
+      "SELECT orders.* FROM orders WHERE orders.state = 'paid' AND orders.id > #{cursor} " \
+      "ORDER BY orders.id ASC LIMIT 100"
+    prepared = {
+      "orders.sweep_first_page_prepared" => [
+        "measure_sweep_first_page",
+        "PREPARE measure_sweep_first_page(text) AS " \
+        "SELECT orders.* FROM orders WHERE orders.state = $1 ORDER BY orders.id ASC LIMIT 100",
+        "'paid'"
+      ],
+      "orders.sweep_next_page_prepared" => [
+        "measure_sweep_next_page",
+        "PREPARE measure_sweep_next_page(text, bigint) AS " \
+        "SELECT orders.* FROM orders WHERE orders.state = $1 AND orders.id > $2 " \
         "ORDER BY orders.id ASC LIMIT 100",
-      "orders.find_by_trace_id" => format(TRACE_LOOKUP, trace_probe)
-    }
+        "'paid', #{cursor}"
+      ]
+    }.freeze
 
     drop_candidate!(conn)
-    without = queries.transform_values { |sql| measure(conn, sql) }
+    without = {
+      "orders.sweep_first_page" => measure(conn, first_page),
+      "orders.sweep_next_page" => measure(conn, next_page),
+      "orders.find_by_trace_id" => measure(conn, format(TRACE_LOOKUP, trace_probe))
+    }
+    prepared.each do |name, (stmt, prepare_sql, params_sql)|
+      without[name] = measure_prepared(conn, stmt, prepare_sql, params_sql)
+    end
 
     create_candidate!(conn)
-    with = queries.transform_values { |sql| measure(conn, sql) }
+    with = {
+      "orders.sweep_first_page" => measure(conn, first_page),
+      "orders.sweep_next_page" => measure(conn, next_page),
+      "orders.find_by_trace_id" => measure(conn, format(TRACE_LOOKUP, trace_probe))
+    }
+    prepared.each do |name, (stmt, prepare_sql, params_sql)|
+      with[name] = measure_prepared(conn, stmt, prepare_sql, params_sql)
+    end
 
     results = { without: without, with: with }
 
@@ -169,6 +263,9 @@ end
 
 puts "paid-sweep index measurement — #{orders_count} orders (#{paid_count} paid, the sweep's working set), #{ARTICLES} articles"
 puts "All rows seeded and rolled back inside a transaction; the test database is unchanged."
+puts "sweep_* probes are the literal statements the job sends under unprepared_statement;"
+puts "sweep_*_prepared probes show the parameterised statements Rails would issue without"
+puts "that guard, reported after #{PREPARED_EXECUTIONS} executions (the generic-plan switch point)."
 puts
 
 results[:without].each_key do |name|
@@ -179,6 +276,7 @@ results[:without].each_key do |name|
   puts "── #{name}"
   puts format("   without index: %8.2f ms  hit=%-6d %s", before[:ms], before[:buffers], before[:scans])
   puts format("   with index:    %8.2f ms  hit=%-6d %s", after[:ms], after[:buffers], after[:scans])
+  puts "   with-index plan cache: #{after[:plan_cache]}" if after[:plan_cache]
   puts format("   -> %s", ratio)
   puts
 end
