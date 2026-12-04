@@ -494,10 +494,10 @@ GEM
     pghero (4.1.0)
       activerecord (>= 7.2)
     pkg-config (1.6.7)
-    posthog-rails (3.27.9)
-      posthog-ruby (= 3.37.1)
+    posthog-rails (3.27.10)
+      posthog-ruby (= 3.38.0)
       railties (>= 5.2.0)
-    posthog-ruby (3.37.1)
+    posthog-ruby (3.38.0)
       concurrent-ruby (~> 1)
     pp (0.6.4)
       prettyprint
@@ -994,8 +994,8 @@ CHECKSUMS
   pg (1.7.0-x86_64-linux-musl) sha256=0c9bc93b6e0aca2a5b07daef00b7ec4f9882bfe21ef3872b4371f8ecffe1f1e1
   pghero (4.1.0) sha256=e8000515afa825171c27648a1deae267864e054348efe2720d9186c2d2dac3de
   pkg-config (1.6.7) sha256=0415eff78595da55a60d1ba4e9098572c73afbe6b4c06ec50ded1972f1e1070b
-  posthog-rails (3.27.9) sha256=5472394e83204585c97d6f16e0573ee7c00be64be2c071e284335246a2ef4c54
-  posthog-ruby (3.37.1) sha256=e96121ecc9472bddcf8f57857bdeaf02a85e0597dd8b1236fe59a5a2e1bfbd0e
+  posthog-rails (3.27.10) sha256=4f89781bf08cbb4fdd45e20da1bff375e1d0e19c4b5ff4deaabf87038564cbac
+  posthog-ruby (3.38.0) sha256=8bb432417ecb9bd2621a0980ebd30b02c75c048b2235086ea6e53dd06866b243
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
   prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4
   prism (2.1.0) sha256=1c0a7c6dea0e93183390fb123f007564dbe663198e2f86ad87204151147601f3
