@@ -9,33 +9,33 @@
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-12-03",
-      "result": "Snapshot/locale gating pins merged as #2337 (verified on main). New PR declared 2026-12-03: perf sweep index from repo-assist/perf-paid-orders-sweep-index (commit aac24ce9), temp-ID aw_sweep_idx, number pending.",
-      "follow_up": "Capture the sweep-index PR number next run and watch its checks. Record a PR only after create_pull_request succeeds and the committed diff matches the PR text."
+      "checked_at": "2026-12-04",
+      "result": "PR #2341 (head baa40b95, CI green, clean): baizhi review found the partial index unusable under prepared-statement generic plans; mr-baizhi fix round 1/3 added the unprepared_statement sweep guard + PREPARE/EXECUTE measure script + property-based db guard.",
+      "follow_up": "Watch further baizhi review rounds on #2341; do not push to its branch while the loop is active."
     },
     {
       "area": "tests",
       "checked_at": "2026-12-03",
-      "result": "Full suite 1804 runs / 0 failures / 1 by-design skip (+1 run vs 12-02: new paid_orders_sweep_index_test). Runner has no bun/yarn/pnpm: bare bin/rails test dies in cssbundling's test:prepare hook (its npm fallback left node_modules + package-lock.json; cleaned up). Use SKIP_CSS_BUILD=1.",
+      "result": "Full suite 1804 runs / 0 failures / 1 by-design skip. Runner has no bun/yarn/pnpm: bare bin/rails test dies in cssbundling's test:prepare hook (its npm fallback left node_modules; cleaned up). Use SKIP_CSS_BUILD=1.",
       "follow_up": "Always run the suite with SKIP_CSS_BUILD=1 in this environment."
     },
     {
       "area": "performance",
-      "checked_at": "2026-12-03",
-      "result": "One gap found, now a PR: the every-10-min BatchDistributeJob sweep seq-scanned all orders (no state index); partial (id) WHERE state='paid' index measured ~943x at 160k orders; measure script added. Other survey items remain maintainer calls (feed sort, Grover, CSP).",
-      "follow_up": "Watch annotaterb currency after merge (orders family only refreshed; trgm drift pre-exists on main)."
+      "checked_at": "2026-12-04",
+      "result": "Sweep-index gap is PR #2341, in review: generic-plan finding resolved via unprepared_statement guard + PREPARE/EXECUTE measure script; literal-plan query 1105x at 160k orders. Feed sort, Grover, CSP remain maintainer calls.",
+      "follow_up": "Watch annotaterb currency after merge (trgm drift is a generator limitation, see checks.code)."
     },
     {
       "area": "dependencies",
-      "checked_at": "2026-12-02",
-      "result": "Zero open PRs of any kind (Dependabot queue fully merged through #2335/#2336). Majors still queued for maintainer decision: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
+      "checked_at": "2026-12-04",
+      "result": "Queue still empty after 2026-12-04 merges: mailjet 1.10.0, posthog-rails 3.27.9, aws-sdk-s3 1.246.0 (PRs #2338-#2340). Majors queued for maintainer decision: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
       "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
     },
     {
       "area": "code",
-      "checked_at": "2026-12-01",
-      "result": "Fixture rich-text bodies carry a trailing YAML newline: byte-unstable under ActionText serialize dirty-compare, so content.changed? is always true on fresh fixture loads; production rows written through content= are stable. See article_gating_test.rb setup; leave rich_texts.yml raw bodies alone.",
-      "follow_up": "Do not re-file deliberately-left i18n items without a maintainer ask."
+      "checked_at": "2026-12-04",
+      "result": "annotaterb cannot render opclasses (re-running will not change it); do not chase. Fixture rich-text trailing newline: leave rich_texts.yml alone. 12-04 survey (jobs/JS/initializers/recurring.yml/changelog/alerts): nothing actionable beyond #2341.",
+      "follow_up": "Re-survey only after new code lands or maintainer feedback opens an area."
     },
     {
       "area": "docs",
@@ -45,14 +45,14 @@
     },
     {
       "area": "release",
-      "checked_at": "2026-12-03",
-      "result": "~30 commits unreleased since release-2026-11-24-5455bb8 incl. user-facing fixes #2330/#2324/#2321, perf PRs #2325-#2328, gating pins #2337; recommendation re-stated in December issue. Never trigger Release: it deploys to production.",
+      "checked_at": "2026-12-04",
+      "result": "~50 non-merge commits (80 with merges) unreleased since release-2026-11-24; recommendation updated in the December issue 2026-12-04. Never trigger Release: it deploys to production.",
       "follow_up": "Watch whether maintainer cuts a release this month."
     },
     {
       "area": "ci",
       "checked_at": "2026-12-01",
-      "result": "Maintainer closed #2289 WITHOUT applying the TCP health-check patch - check.yml still has bare pg_isready. Do not re-propose unprompted. Never edit shared/runtime.md; never retry workflow-file pushes. Main green at Dependabot chain #2331/#2333.",
+      "result": "Maintainer closed #2289 WITHOUT applying the TCP health-check patch - check.yml still has bare pg_isready. Do not re-propose unprompted. Never edit shared/runtime.md; never retry workflow-file pushes.",
       "follow_up": null
     },
     {
@@ -63,8 +63,8 @@
     },
     {
       "area": "hygiene",
-      "checked_at": "2026-12-01",
-      "result": "Stale remote branches re-verified present 2026-12-01: repo-assist/improve-ci-dependency-install-retry-* (two) + empty repo-assist/eng-pg-health-tcp-fae6c15d167e042e. Housekeeping item carried into December monthly issue.",
+      "checked_at": "2026-12-04",
+      "result": "Stale remote branches re-verified present 2026-12-04: repo-assist/improve-ci-dependency-install-retry-* (two) + empty repo-assist/eng-pg-health-tcp-*. Item kept in December monthly issue.",
       "follow_up": null
     }
   ],
@@ -72,18 +72,18 @@
   "priorities": [
     {
       "task": 6,
-      "item": "Capture the sweep-index PR number and watch its checks",
-      "note": "Perf PR declared 2026-12-03 from repo-assist/perf-paid-orders-sweep-index (commit aac24ce9), temp-ID aw_sweep_idx. Next run: record its number, verify checks green, confirm description matches the diff (migration + measure script + test/db guard + AGENTS.md + orders-family annotations)."
+      "item": "Watch the baizhi review loop on #2341",
+      "note": "Captured 2026-12-04: #2341, head baa40b95, CI green. mr-baizhi tooling runs review/fix rounds (round 1/3 done). Do not push while the loop is active; record the outcome when merged or handed to a human."
     },
     {
       "task": 2,
       "item": "Watch posthog/vigil auto-filed issues; triage with EXISTING labels only",
-      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comment on #2334 (2026-12-01) is machine triage, not a maintainer instruction."
+      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comment on #2334 is machine triage, not a maintainer instruction."
     },
     {
       "task": 10,
       "item": "Twitter connect flow: maintainer decision",
-      "note": "sessions#twitter unreachable - catch-all shadows it (routes.rb:21 vs 27). Carried into December monthly issue. Do not change routing unilaterally; no re-raise beyond the monthly issue."
+      "note": "sessions#twitter unreachable - catch-all shadows it (routes.rb:21 vs 27). Carried in December monthly issue; no re-raise beyond it."
     },
     {
       "task": 10,
