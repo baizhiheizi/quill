@@ -16,9 +16,11 @@ require "test_helper"
 # both qualify.
 class PaidOrdersSweepIndexTest < ActiveSupport::TestCase
   test "orders carries an index that can serve the paid-orders sweep" do
-    serving = ActiveRecord::Base.connection.indexes(:orders).select { |index| serves_paid_sweep?(index) }
+    serving = Order.with_connection do |connection|
+      connection.indexes(:orders).any? { |index| serves_paid_sweep?(index) }
+    end
 
-    assert serving.any?,
+    assert serving,
            "no index on orders can serve the paid-orders sweep " \
            "(WHERE state = 'paid' AND id > cursor ORDER BY id LIMIT n)"
   end
@@ -31,17 +33,18 @@ class PaidOrdersSweepIndexTest < ActiveSupport::TestCase
   # qual, which is why the job sweeps under unprepared_statement (a
   # parameter-blind generic plan cannot prove it).
   def partial_paid_index?(index)
-    index.columns == %w[id] && index.where.to_s.match?(/\bstate\b.*=.*'paid'/)
+    predicate = index.where.to_s.delete('()"').gsub("::text", "")
+    Array(index.columns).first == "id" && predicate == "state = 'paid'"
   end
 
   # An equally acceptable alternative: equality on the leading `state`
   # followed by `id` serves the cursor paging with the id order already
   # satisfied inside the fixed state.
   def state_id_index?(index)
-    index.columns.first(2) == %w[state id]
+    index.where.nil? && Array(index.columns).first(2) == %w[state id]
   end
 
   def serves_paid_sweep?(index)
-    partial_paid_index?(index) || state_id_index?(index)
+    index.valid? && index.using == :btree && (partial_paid_index?(index) || state_id_index?(index))
   end
 end

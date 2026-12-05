@@ -43,6 +43,19 @@ BENCHMARK_ITERATIONS=10 bin/benchmark article_search.bought
 - Use for **relative** before/after comparisons on the same machine (e.g. after a query optimization).
 - Not run in CI by default. A future optional smoke job with `benchmark-ips` and thresholds is out of scope for v1.
 
+## Paid-orders sweep index
+
+```bash
+bin/measure-paid-sweep-indexes
+ORDERS=160000 PAID=24 bin/measure-paid-sweep-indexes
+```
+
+The script forces the Rails test environment, temporarily replaces data with
+synthetic rows inside a rolled-back transaction, and compares PostgreSQL plans
+with and without the partial index. Run it against an isolated test database:
+the truncation and index changes take locks until rollback. It also compares
+the literal batch queries against prepared statements after six executions.
+
 ## Adding scenarios
 
 1. Register in `hot_paths.rb` with `Benchmarks::Runner.register("name") { ... }`.

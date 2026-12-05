@@ -12,15 +12,11 @@
 # planned fresh on every execution. Those are the `orders.sweep_*` probes.
 # The script also measures the parameterised shape Rails would issue without
 # that guard, because it is the reason the guard exists: Rails prepares named
-# statements by default, a named statement falls back to a generic,
-# parameter-blind plan once Postgres starts considering one (six plannings on
-# a pooled connection whose workers live forever), and a generic plan cannot
-# prove `state = $1` implies the partial index's `WHERE state = 'paid'`
-# predicate — the sweep falls back to walking `orders_pkey`, with any index
-# shape. The `orders.sweep_*_prepared` probes PREPARE each statement, EXECUTE
-# it past that switch point, and report the plan the next execution uses
-# together with `pg_prepared_statements`' custom/generic counters
-# (PostgreSQL 17+; reported as n/a on older servers).
+# statements by default. After five executions PostgreSQL may choose a
+# generic plan, which cannot prove `state = $1` implies the partial index's
+# `WHERE state = 'paid'` predicate. The prepared probes run each statement
+# six times, then report the next plan and the custom/generic plan counters
+# when the server exposes them.
 #
 # Like `bin/measure-feed-indexes` and `bin/measure-trace-id-indexes`, this
 # seeds a synthetic dataset large enough for the planner to have a choice
@@ -35,9 +31,8 @@
 #                                       `WHERE state = 'paid' AND id > ?
 #                                       ORDER BY id LIMIT 100`.
 #   orders.sweep_first_page_prepared    the first page as Rails would
-#                                       prepare it (`state = $1`); expect
-#                                       the generic fallback in steady
-#                                       state.
+#                                       prepare it (`state = $1`, plus a
+#                                       bound LIMIT).
 #   orders.sweep_next_page_prepared     the cursor page likewise.
 #   orders.find_by_trace_id             Control scenario:
 #                                       `Orders::DistributeJob`'s per-order
@@ -54,8 +49,8 @@
 #
 # Everything happens inside a transaction that is rolled back at the end, so
 # the test database is left exactly as it was found. The partial index is
-# dropped and re-created inside that same transaction (as `CREATE INDEX`,
-# matching the migration — only `CONCURRENTLY` is banned there), and the
+# dropped and re-created inside that same transaction (without
+# `CONCURRENTLY`, which cannot run inside a transaction), and the
 # migration's `ANALYZE` is repeated after creating it so the planner sees
 # index statistics the way a freshly migrated database does.
 #
@@ -158,15 +153,14 @@ def measure(conn, sql)
 end
 
 def plan_cache_counters(conn, name)
-  # pg_prepared_statements grew custom/generic counters in PostgreSQL 17;
-  # probe information_schema first so older servers degrade to n/a instead of
-  # erroring inside the seed transaction.
+  # Check for the counters before querying them so older servers do not
+  # abort the seed transaction.
   supported = conn.select_value(<<~SQL.squish).to_i == 2
     SELECT COUNT(*) FROM information_schema.columns
     WHERE table_schema = 'pg_catalog' AND table_name = 'pg_prepared_statements'
       AND column_name IN ('custom_plans', 'generic_plans')
   SQL
-  return "n/a (needs PostgreSQL 17+)" unless supported
+  return "n/a (server does not expose plan counters)" unless supported
 
   row = conn.select_one("SELECT custom_plans, generic_plans FROM pg_prepared_statements " \
                         "WHERE name = #{conn.quote(name)}")
@@ -206,10 +200,8 @@ begin
     orders_count = conn.select_value("SELECT COUNT(*) FROM orders")
     paid_count = conn.select_value("SELECT COUNT(*) FROM orders WHERE state = 'paid'")
 
-    # Pin the probes after seeding: the sweep pages through the seeded paid
-    # set (its cursor starts at 0 and walks past the highest paid id), and
-    # the control probe is an existing trace like the distribution path
-    # resolves.
+    # Use a synthetic mid-table cursor to measure the later-page query shape
+    # even when the paid set fits in one batch. The control uses a real trace.
     cursor = conn.select_value("SELECT COALESCE(MAX(id), 0) / 2 FROM orders WHERE state = 'paid'")
     trace_probe = conn.select_value("SELECT trace_id::text FROM orders ORDER BY id DESC LIMIT 1")
     first_page =
@@ -220,16 +212,16 @@ begin
     prepared = {
       "orders.sweep_first_page_prepared" => [
         "measure_sweep_first_page",
-        "PREPARE measure_sweep_first_page(text) AS " \
-        "SELECT orders.* FROM orders WHERE orders.state = $1 ORDER BY orders.id ASC LIMIT 100",
-        "'paid'"
+        "PREPARE measure_sweep_first_page AS " \
+        "SELECT orders.* FROM orders WHERE orders.state = $1 ORDER BY orders.id ASC LIMIT $2",
+        "'paid', 100"
       ],
       "orders.sweep_next_page_prepared" => [
         "measure_sweep_next_page",
-        "PREPARE measure_sweep_next_page(text, bigint) AS " \
+        "PREPARE measure_sweep_next_page AS " \
         "SELECT orders.* FROM orders WHERE orders.state = $1 AND orders.id > $2 " \
-        "ORDER BY orders.id ASC LIMIT 100",
-        "'paid', #{cursor}"
+        "ORDER BY orders.id ASC LIMIT $3",
+        "'paid', #{cursor}, 100"
       ]
     }.freeze
 

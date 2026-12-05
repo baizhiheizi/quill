@@ -18,6 +18,9 @@ class AddPaidOrdersSweepIndexToOrders < ActiveRecord::Migration[8.1]
   disable_ddl_transaction!
 
   def up
+    # If a concurrent build is interrupted, check pg_index.indisvalid. Drop
+    # any invalid index with DROP INDEX CONCURRENTLY outside a transaction
+    # before retrying db:migrate; IF NOT EXISTS would silently leave it invalid.
     add_index :orders, :id, name: "index_orders_on_state_paid", where: "state = 'paid'", algorithm: :concurrently
     # Same reasoning as AddMissingFeedIndexes: a fresh index on a populated
     # table has no statistics, so the planner would keep the seq scan until
