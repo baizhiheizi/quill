@@ -15,8 +15,10 @@
 # pages `WHERE state = 'paid' AND id > ? ORDER BY id LIMIT ?` — a pure
 # ordered index scan, no sort.
 class AddPaidOrdersSweepIndexToOrders < ActiveRecord::Migration[8.1]
+  disable_ddl_transaction!
+
   def up
-    add_index :orders, :id, name: "index_orders_on_state_paid", where: "state = 'paid'"
+    add_index :orders, :id, name: "index_orders_on_state_paid", where: "state = 'paid'", algorithm: :concurrently
     # Same reasoning as AddMissingFeedIndexes: a fresh index on a populated
     # table has no statistics, so the planner would keep the seq scan until
     # the next autovacuum. Analyze now so the sweep is index-backed from the
@@ -25,7 +27,7 @@ class AddPaidOrdersSweepIndexToOrders < ActiveRecord::Migration[8.1]
   end
 
   def down
-    remove_index :orders, name: "index_orders_on_state_paid"
+    remove_index :orders, name: "index_orders_on_state_paid", algorithm: :concurrently
     execute "ANALYZE orders"
   end
 end
