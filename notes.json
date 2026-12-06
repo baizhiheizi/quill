@@ -1,17 +1,24 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 2334,
-    "investigation_after": 2334
+    "labelling_after": 2345,
+    "investigation_after": 2345
   },
-  "issues": [],
+  "issues": [
+    {
+      "number": 2345,
+      "state": "commented",
+      "updated_at": "2026-12-06",
+      "note": "Diagnosis posted: run 47565590926 failed at Install AWF binary after 5m01s (x1-linux-2); run 47623204689 failed at Start MCP Gateway after 3m15s (x1-linux-slim-2). Transient self-hosted bring-up flakiness - run 47697957066 started fine. No repo change proposed; awaiting maintainer close."
+    }
+  ],
   "fixes": [],
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-12-05",
-      "result": "PR #2341 head baa40b95, CI green, mergeable clean: round-2 baizhi review (2026-12-04 11:36 UTC) verdict request-changes. Blocking: untested unprepared_statement mechanism. Non-blocking: stale PR body, soft-deprecated Order.connection. Autofix loop owns round 2/3.",
-      "follow_up": "Watch for the round-2 fix; do not push to the branch while the loop is active; record outcome when merged or handed to a human."
+      "checked_at": "2026-12-06",
+      "result": "No open Repo Assist PRs. #2341 merged into main as 932de6de on 2026-12-06 00:04 UTC with migration, benchmark script, and guard tests; the review loop closed with the merge.",
+      "follow_up": null
     },
     {
       "area": "tests",
@@ -21,21 +28,21 @@
     },
     {
       "area": "performance",
-      "checked_at": "2026-12-04",
-      "result": "Sweep-index gap is PR #2341, in review: generic-plan finding resolved via unprepared_statement guard + PREPARE/EXECUTE measure script; literal-plan query 1105x at 160k orders. Feed sort, Grover, CSP remain maintainer calls.",
-      "follow_up": "Watch annotaterb currency after merge (trgm drift is a generator limitation, see checks.code)."
+      "checked_at": "2026-12-06",
+      "result": "#2341 merged (932de6de): partial paid-orders index + unprepared_statement sweep guard landed with benchmark and guard tests. Remaining perf topics are maintainer decisions: feed sort stored column, Grover, CSP.",
+      "follow_up": null
     },
     {
       "area": "dependencies",
-      "checked_at": "2026-12-05",
-      "result": "Queue empty as of 2026-12-05: #2342 posthog-rails 3.27.10, #2343 puma 8.1.4, #2344 websocket-driver 0.9.2 all merged 12-04/05. Majors queued for maintainer decision: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
+      "checked_at": "2026-12-06",
+      "result": "Queue empty as of 2026-12-06 (zero open PRs). #2342 posthog-rails 3.27.10, #2343 puma 8.1.4, #2344 websocket-driver 0.9.2 merged 12-04/05. Majors are maintainer decisions: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
       "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
     },
     {
       "area": "code",
       "checked_at": "2026-12-04",
-      "result": "annotaterb cannot render opclasses (re-running will not change it); do not chase. Fixture rich-text trailing newline: leave rich_texts.yml alone. 12-04 survey (jobs/JS/initializers/recurring.yml/changelog/alerts): nothing actionable beyond #2341.",
-      "follow_up": "Re-survey only after new code lands or maintainer feedback opens an area."
+      "result": "annotaterb cannot render opclasses (re-running will not change it); do not chase. Fixture rich-text trailing newline: leave rich_texts.yml alone. 12-04 survey (jobs/JS/initializers/recurring.yml/changelog): nothing actionable; only dependency bumps + merged #2341 landed since.",
+      "follow_up": "Re-survey only after new non-dependency code lands or maintainer feedback opens an area."
     },
     {
       "area": "docs",
@@ -45,8 +52,8 @@
     },
     {
       "area": "release",
-      "checked_at": "2026-12-05",
-      "result": "53 non-merge commits (86 with merges) unreleased since release-2026-11-24 as of 2026-12-05; counts refreshed in the December issue. Never trigger Release: it deploys to production.",
+      "checked_at": "2026-12-06",
+      "result": "54 non-merge commits (87 with merges) unreleased since release-2026-11-24-5455bb8-45316253685 as of 2026-12-06 (recounted via git rev-list; December issue refreshed). Never trigger Release: it deploys to production.",
       "follow_up": "Watch whether maintainer cuts a release this month."
     },
     {
@@ -63,22 +70,17 @@
     },
     {
       "area": "hygiene",
-      "checked_at": "2026-12-04",
-      "result": "Stale remote branches re-verified present 2026-12-04: repo-assist/improve-ci-dependency-install-retry-* (two) + empty repo-assist/eng-pg-health-tcp-*. Item kept in December monthly issue.",
+      "checked_at": "2026-12-06",
+      "result": "Stale remote branches re-verified present 2026-12-06: repo-assist/improve-ci-dependency-install-retry-* (two) + empty repo-assist/eng-pg-health-tcp-*. Item kept in December monthly issue.",
       "follow_up": null
     }
   ],
   "completed_actions": [],
   "priorities": [
     {
-      "task": 6,
-      "item": "Watch the baizhi review loop on #2341",
-      "note": "Updated 2026-12-05: round-2 review (12-04 11:36 UTC) verdict request-changes - blocking: untested unprepared_statement mechanism; non-blocking: stale PR body, deprecated Order.connection. Loop owns round 2/3. Do not push while active; record outcome when merged or handed to a human."
-    },
-    {
       "task": 2,
       "item": "Watch posthog/vigil auto-filed issues; triage with EXISTING labels only",
-      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comment on #2334 is machine triage, not a maintainer instruction."
+      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comment on #2334 is machine triage, not a maintainer instruction. #2345 ([aw] failure report) diagnosed 2026-12-06 and commented; drop once maintainer closes it."
     },
     {
       "task": 10,
