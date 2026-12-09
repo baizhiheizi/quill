@@ -1,23 +1,29 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 2345,
-    "investigation_after": 2345
+    "labelling_after": 2351,
+    "investigation_after": 2351
   },
   "issues": [
     {
       "number": 2345,
       "state": "commented",
       "updated_at": "2026-12-06",
-      "note": "Diagnosis posted: run 47565590926 failed at Install AWF binary after 5m01s (x1-linux-2); run 47623204689 failed at Start MCP Gateway after 3m15s (x1-linux-slim-2). Transient self-hosted bring-up flakiness - run 47697957066 started fine. No repo change proposed; awaiting maintainer close."
+      "note": "Diagnosis posted: run 47565590926 failed at Install AWF binary after 5m01s (x1-linux-2); run 47623204689 failed at Start MCP Gateway after 3m15s (x1-linux-slim-2). Transient self-hosted bring-up flakiness. No repo change proposed; awaiting maintainer close."
+    },
+    {
+      "number": 2351,
+      "state": "commented",
+      "updated_at": "2026-12-08",
+      "note": "Diagnosis posted: run 47967010185 agent job ran ~47.5 min on x1-linux-slim-1, driver exited code 1 mid-run, no classified stderr; downstream jobs succeeded. Different shape from #2345. Transient runner infra; close recommended, drop when maintainer closes."
     }
   ],
   "fixes": [],
   "checks": [
     {
       "area": "repo_assist_prs",
-      "checked_at": "2026-12-06",
-      "result": "No open Repo Assist PRs. #2341 merged into main as 932de6de on 2026-12-06 00:04 UTC with migration, benchmark script, and guard tests; the review loop closed with the merge.",
+      "checked_at": "2026-12-08",
+      "result": "#2346 (helper test pins, created 12-07) merged 2026-12-08 23:37 UTC by an-lee. No open Repo Assist PRs. Dependabot queue 12-08 15:02: #2352 image_processing, #2353 posthog-rails, #2354 aws-sdk-s3 - not bundled; maintainers merge within a day.",
       "follow_up": null
     },
     {
@@ -34,14 +40,14 @@
     },
     {
       "area": "dependencies",
-      "checked_at": "2026-12-06",
-      "result": "Queue empty as of 2026-12-06 (zero open PRs). #2342 posthog-rails 3.27.10, #2343 puma 8.1.4, #2344 websocket-driver 0.9.2 merged 12-04/05. Majors are maintainer decisions: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
-      "follow_up": "Bundle only when several Dependabot PRs accumulate open simultaneously."
+      "checked_at": "2026-12-08",
+      "result": "Merged through #2350 (pagy 43.8.9, posthog-rails 3.28.1, rails-i18n 8.1.2). Open 12-08: #2352 image_processing 2.3.0, #2353 posthog-rails 3.28.2, #2354 aws-sdk-s3 1.247.0. Majors stay maintainer decisions: marcel 2, net-ssh 8, openssl 4, rack-oauth2 2.3, prism 2.x.",
+      "follow_up": "Bundle only if several Dependabot PRs stay open well beyond a day (maintainers currently merge within a day)."
     },
     {
       "area": "code",
       "checked_at": "2026-12-04",
-      "result": "annotaterb cannot render opclasses (re-running will not change it); do not chase. Fixture rich-text trailing newline: leave rich_texts.yml alone. 12-04 survey (jobs/JS/initializers/recurring.yml/changelog): nothing actionable; only dependency bumps + merged #2341 landed since.",
+      "result": "annotaterb cannot render opclasses (re-running will not change it); do not chase. Fixture rich-text trailing newline: leave rich_texts.yml alone. 12-04 survey (jobs/JS/initializers/recurring.yml/changelog): nothing actionable; only dependency bumps + #2341/#2346 landed since.",
       "follow_up": "Re-survey only after new non-dependency code lands or maintainer feedback opens an area."
     },
     {
@@ -52,8 +58,8 @@
     },
     {
       "area": "release",
-      "checked_at": "2026-12-06",
-      "result": "54 non-merge commits (87 with merges) unreleased since release-2026-11-24-5455bb8-45316253685 as of 2026-12-06 (recounted via git rev-list; December issue refreshed). Never trigger Release: it deploys to production.",
+      "checked_at": "2026-12-08",
+      "result": "58 non-merge commits (91 with merges) unreleased since release-2026-11-24-5455bb8-45316253685 through e5f4a18e as of 2026-12-08; #2346 merge landed after the checkout (API-confirmed). Recommendation carried in December issue. Never trigger Release: it deploys to production.",
       "follow_up": "Watch whether maintainer cuts a release this month."
     },
     {
@@ -80,7 +86,7 @@
     {
       "task": 2,
       "item": "Watch posthog/vigil auto-filed issues; triage with EXISTING labels only",
-      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comment on #2334 is machine triage, not a maintainer instruction. #2345 ([aw] failure report) diagnosed 2026-12-06 and commented; drop once maintainer closes it."
+      "note": "Use wontfix/question/bug - never invalid or needs triage. Skip #2255 (machine-managed). Vigil comments are machine triage, not maintainer instructions. [aw] failure reports #2345 and #2351 both diagnosed and commented (transient self-hosted runner issues); drop each once the maintainer closes it."
     },
     {
       "task": 10,
