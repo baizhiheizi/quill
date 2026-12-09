@@ -44,7 +44,7 @@ The [JSON template](../../app/views/api/articles/show.json.jbuilder) includes fu
 
 ### Create an article
 
-`POST /api/articles` requires a valid token and a JSON body. Rails wraps top-level JSON fields under `article`, so nesting them, as below, is optional; `tag_names` must stay at the top level:
+`POST /api/articles` requires a valid token and a JSON body. Nest the article fields under `article` and keep `tag_names` at the top level:
 
 ```json
 {
@@ -60,6 +60,8 @@ The [JSON template](../../app/views/api/articles/show.json.jbuilder) includes fu
 ```
 
 The action saves the article, applies the tags, then publishes it when `article.may_publish?` is true. A new article with both `title` and `content` is published immediately; one missing either stays `drafted`. Success returns `201` with `{ "uuid": "…" }`.
+
+Keep `content` nested. Rails wraps flat JSON fields for columns such as `title`, `intro`, `price`, and `asset_id`, but `content` is an ActionText association, so a flat body silently loses it: the article is saved as a draft and the request still returns `201`.
 
 | Field | Notes |
 | --- | --- |

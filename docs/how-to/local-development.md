@@ -35,7 +35,7 @@ bin/rails test test/models/article_test.rb
 1. Install the dependencies if you skipped the test setup: `bundle install` and `bun install --frozen-lockfile`.
 2. Set `host: http://localhost:3000` in the ignored `config/settings.local.yml`. Only include keys you need to override from [`config/settings.yml`](../../config/settings.yml).
 3. For Mixin sign-in and bot calls, use a development bot from the [Mixin developer dashboard](https://developers.mixin.one/dashboard). Make its callback URL match the app's `/auth/mixin/callback` and store the bot keys with `EDITOR=vim bin/rails credentials:edit --development`. `quill_bot` takes the bot's `client_id`, `client_secret`, `session_id`, `pin_token`, `private_key`, and `pin`. For encrypted model attributes such as Mixin wallet PINs, add the `active_record_encryption` keys printed by `bin/rails db:encryption:init`.
-4. Run `bin/rails db:prepare`. On a fresh database the [seeds](../../db/seeds.rb) create an `admin` / `admin` account for `/admin` and one `Currency` per supported asset. Currency seeding calls the Mixin API through the bot, so it fails without working bot credentials; fix them and rerun `bin/rails db:seed`. To add an administrator later, run `Administrator.create!(name: "name", password: "password")` in `bin/rails console`.
+4. Run `bin/rails db:prepare`. On a fresh database the [seeds](../../db/seeds.rb) create an `admin` / `admin` account for `/admin` and one `Currency` per supported asset. Currency seeding reads each asset from the Mixin API through the bot. Without working bot credentials it does not fail: `db:seed` exits successfully and creates no `Currency` rows. Check `Currency.count`, and rerun `bin/rails db:seed` once the bot is configured. To add an administrator later, run `Administrator.create!(name: "name", password: "password")` in `bin/rails console`.
 5. Install Overmind or Foreman (for example, `gem install foreman`), then run `bin/dev`. [`Procfile.dev`](../../Procfile.dev) starts Rails at <http://localhost:3000>, `bin/jobs`, the CSS/JS watchers, and the Mixin snapshot poller.
 
 For web-only work, run `bun run build`, `bun run build:css`, and `bin/rails server` instead of starting all the processes. Start `bin/jobs` separately if the flow needs background jobs. Development uploads use the `baizhiheizi` service in [`config/storage.yml`](../../config/storage.yml); exercising uploads requires its `storage.baizhiheizi` credentials and a matching `Settings.storage.endpoint`. PostHog is optional (`posthog.project_token` and `posthog.host`).
@@ -45,7 +45,7 @@ For web-only work, run `bun run build`, `bun run build:css`, and `bin/rails serv
 | Scope | Command |
 | --- | --- |
 | Rails suite | `bin/rails test` |
-| Browser tests | `bin/rails test:system`. It builds CSS and JS first and needs Chrome with a matching ChromeDriver. |
+| Browser tests | `bin/rails test:system`. It runs `test:prepare` first, which builds CSS and JS, and it needs Chrome with a matching ChromeDriver. |
 | JavaScript | `bun run test:js` and `bun run lint-check` |
 | Ruby style and autoloading | `bin/rubocop` and `bin/rails zeitwerk:check` |
 | UI contracts | `bin/lint-design-system` |

@@ -6,7 +6,7 @@
 
 Set the job's queue with `queue_as`. [`config/queue.yml`](../../config/queue.yml) maps queues to workers: production isolates `critical` from `default` and `low`, while development uses one worker group for all three. [`config/recurring.yml`](../../config/recurring.yml) holds schedules and any per-schedule queue overrides for development and production.
 
-Mission Control is mounted at `/admin/jobs`. The path returns `404` without an administrator session, and the engine also enforces HTTP Basic auth with the `mission_control.http_basic_auth_user` and `mission_control.http_basic_auth_password` credentials.
+Mission Control is mounted at `/admin/jobs`. The `AdminConstraint` on the mount makes the path return `404` without an administrator session, and that constraint is the only protection: `config/initializers/mission_control.rb` sets `base_controller_class` and `http_basic_auth_enabled` on `config.mission_control.jobs`, but the engine copies those values during `before_initialize`, before initializers load, so neither applies. The controllers therefore inherit `ApplicationController` instead of `Admin::BaseController`, and the engine's HTTP Basic auth stays on. It prompts for the `mission_control.http_basic_auth_user` and `mission_control.http_basic_auth_password` credentials when they are set, and returns `401` when they are not.
 
 ## Where to look
 
