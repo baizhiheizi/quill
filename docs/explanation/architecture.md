@@ -1,84 +1,52 @@
 # Architecture
 
-> **30-second summary:** Quill is a Rails 8 monolith that serves five surfaces (public web, **dashboard**, **admin**, **API**, **Grover**) from one set of models. Long-running work (payment settlement, Mixin bot messages) runs on ActiveJob via **Solid Queue**; real-time updates flow over **Solid Cable**. The payment hot path is `Article → Order → Orders::DistributeService → Transfer`, with each `Transfer` linked back to its `Order` through a polymorphic `source`.
+Quill is a Rails monolith. The public site, dashboard, admin, JSON API, and Grover share models and persistence. Solid Queue runs background work; Solid Cable carries live updates.
 
 ## Surfaces
 
-| Surface | Mount point | Purpose |
-|---------|-------------|---------|
-| Public web | `/` | Reading, tags, OAuth, public collections |
-| Dashboard | `/dashboard` | Author authoring and earnings UI |
-| Admin | `/admin` | Moderation, payments, stats, KYC reviews |
-| API | `/api` (JSON) | Programmatic article create/read, files |
-| Grover | `/grover` | Server-rendered Open Graph cards |
+| Surface | Routes | Purpose |
+| --- | --- | --- |
+| Public web and editor | [`config/routes.rb`](../../config/routes.rb) | Discovery, reading, authoring, sign-in, and checkout |
+| `/dashboard` | [`config/routes/dashboard.rb`](../../config/routes/dashboard.rb) | Reading and writing workspaces, earnings, account, and inbox |
+| `/admin` | [`config/routes/admin.rb`](../../config/routes/admin.rb) | Moderation, payment operations, and job monitoring |
+| `/api` | [`config/routes/api.rb`](../../config/routes/api.rb) | [JSON article and user-filter endpoints](../reference/api.md) |
+| `/grover` | [`config/routes/grover.rb`](../../config/routes/grover.rb) | HTML used to render article posters and collection covers |
 
-All five share the same models (`Article`, `Order`, `User`, `Currency`, …) and policies (`app/policies/`), but live in separate `app/controllers/<surface>/` directories and route draws (`config/routes/<surface>.rb`).
+[`Dashboard::HomeController`](../../app/controllers/dashboard/home_controller.rb) owns Overview, Read, Write, Finances, and Account. Old bookmarks redirect from `readings` to `read`, `authorings` to `write`, and `settings` to `account` with `tab` preserved. `stats` redirects to the dashboard root.
 
-The dashboard (`Dashboard::HomeController`) is organised into five sections — **Overview**, **Read**, **Write**, **Finances**, and **Account** — each a workspace reusing the shared rail/tabbar chrome. Legacy dashboard paths (readings, authorings, settings, stats) redirect to their canonical section equivalents, preserving tab params where present.
+## Article lifecycle and access
 
-## Subsystems
+[`Article`](../../app/models/article.rb) starts as `drafted`. Publishing or republishing transitions it to `published`; the first publication sets `published_at`, enqueues subscriber notifications, and subscribes the author to comments. Hiding and blocking have separate AASM transitions. See [Content storage](content-storage.md) for the body, snapshot, and poster paths.
 
-### Article lifecycle
+Discovery goes through [`ArticleVisibility`](../../app/services/article_visibility.rb). It applies two-way user blocking to discovery, with explicit exceptions for surfaces that list existing access, such as bought articles and the reference picker. Discovery spans all article languages; the visitor's locale controls UI copy and the article's detected `locale` is metadata. See [Services → Article discovery](../reference/services.md#article-discovery).
 
-Drafts stay on the author's dashboard. Publishing fires `notify_for_first_published` and enqueues poster generation (`Articles::GeneratePosterJob`):
+Record visibility and full-body access are separate checks. Follow [`ArticlePolicy`](../../app/policies/article_policy.rb) and `Article#authorized?` when changing the reader path. The JSON API's [show endpoint](../reference/api.md#show-an-article) can return a preview without full `content`.
 
-```
-   draft ────────▶ publish ──▶ published
-```
+## Payment flow
 
-### Payment flow
+[`PreOrder`](../../app/models/pre_order.rb) starts checkout through Mixin or [`MixpayPreOrder`](../../app/models/mixpay_pre_order.rb). [`bin/mixin_blaze`](../../bin/mixin_blaze) polls Safe snapshots. A matching incoming payment can create an `Order`; the order then enqueues distribution after commit:
 
-`DistributeService` is the only place that knows the 10/50/40 split. Each emitted `Transfer` is linked back to its `Order` through the polymorphic `source` association (`Order has_many :transfers, as: :source`):
-
-```
-Order (paid) ──▶ Orders::DistributeJob ──▶ Orders::DistributeService
-                                                    │
-                                ┌───────────────────┼───────────────────┐
-                                ▼                   ▼                   ▼
-                             Transfer            Transfer            Transfer
-                            (platform)           (author)         (early readers)
+```text
+MixinNetworkSnapshot → Payment → Order → Orders::DistributeJob
+  → Orders::DistributeService → Transfer → Transfers::ProcessJob
 ```
 
-See [Value net](./value-net.md) for the rules.
+Each revenue transfer points back to its order through the polymorphic `source` association. See [Value net](value-net.md) for payout and ledger rules, [Background jobs](../reference/background-jobs.md) for recovery paths, and [Mixin API rate gate](../reference/mixin-api-gate.md) for HTTP backoff.
 
-### Background work
+## Persistence
 
-ActiveJob classes live under `app/jobs/`, grouped by domain: `articles/` (poster, locale, notify), `orders/` (per-order and batch distribution), `mixin_messages/` (outbound Mixin bot), `mixin_network_snapshots/` and `mixin_network_users/` (Mixin API polling), `currencies/` and `daily_statistics/` (rates and rollups), `users/` (`PrepareJob` setup), and `transfers/` (state polling, `Transfers::CacheStatsJob`). Workers run on **Solid Queue**, backed by a separate database. See [Reference → Background jobs](../reference/background-jobs.md).
+[`config/database.yml`](../../config/database.yml) configures PostgreSQL for application records and one SQLite file each for Solid Queue, Solid Cable, and Solid Cache under `storage/`. Production uses all three; development uses Solid Cache when caching is enabled. `bin/rails db:prepare` prepares the databases for the selected environment.
 
-### Persistence
+Article content is served from Quill's own records. ActiveStorage stores media through the environment's configured service. See [Content storage](content-storage.md) for the boundaries.
 
-PostgreSQL holds the application schema; Solid Queue/Cable/Cache each use their own SQLite database under `storage/` (e.g. `storage/production_queue.sqlite3`), all created and migrated by `bin/rails db:prepare`. Article bodies live in ActionText (`action_text_rich_texts`) with a `legacy_markdown_content` fallback for pre-migration rows; per-article `images`, `poster`, and `cover` live in `active_storage_blobs`; `ArticleSnapshot` records content history in PostgreSQL JSON.
+## Identity and notifications
 
-The application is the **sole source of truth** for published article content — no external permanence-network upload runs on `Article#publish!` (the previous Arweave / Mirror.xyz integration has been removed). See [Explanation → Content storage](./content-storage.md) for the full contract.
+- **Web:** `POST /auth/mixin` starts the CSRF-protected [OmniAuth strategy](../../config/initializers/omniauth.rb) with `PROFILE:READ`. [`Oauth::CallbacksController`](../../app/controllers/oauth/callbacks_controller.rb) calls [the sign-in service](../reference/services.md#oauth-sign-in) and establishes the session. [`SessionsController`](../../app/controllers/sessions_controller.rb) serves the login page, handles logout, and retains Twitter account linking.
+- **API and admin:** The API identifies users through `AccessToken` and applies Pundit policies. Admin uses a separate `Administrator` session; operational routes such as Mission Control live under `/admin`.
+- **Notifications:** [Notifiers](../reference/notifiers.md) persist events for recipients and handle web and Mixin delivery. Operational alerts can use `AdminNotificationService`.
 
-### Frontend
+## Frontend and configuration
 
-**Hotwire** (Turbo + Stimulus) drives navigation and partial updates; **Tailwind CSS** handles styling; **esbuild** bundles JS through `esbuild.config.js` (entries under `app/javascript/`); **Bun** is the JS package manager.
+ERB and Turbo render and update the web UI; Tailwind and [`UiHelper`](../../app/helpers/ui_helper.rb) provide the [design system](../reference/design-system.md). esbuild [bundles Stimulus controllers by surface](../reference/stimulus-controllers.md#bundle-boundaries). User-facing translations live in [`config/locales/`](../../config/locales/).
 
-## Cross-cutting concerns
-
-**Cross-locale visibility:** article discovery is global — a visitor's locale preference drives UI chrome only, never which articles they can see. The feed, search, tag pages, and active-author lists return articles in every language; each article stays a single-locale record (no per-locale translations), and its `locale` column (populated by CLD detection on save) is used for labelling and admin filtering, not for hiding content.
-
-**Authentication** runs through standard OmniAuth: `POST /auth/mixin` starts the Mixin strategy (`config/initializers/omniauth.rb`, scope `PROFILE:READ`, CSRF-protected via `omniauth-rails_csrf_protection`), and `Oauth::CallbacksController#create` completes it. The callback normalizes the auth hash and signs in via `Oauth::SignIn` (upserting `UserAuthorization`, finding-or-creating the `User`, refreshing Messenger profile fields) — see [Reference → Services](../reference/services.md#oauth-sign-in). `SessionsController` only renders the login entry (auto-redirect inside the Mixin Messenger webview) and owns the legacy Twitter account-linking flow. API access tokens live on `AccessToken`. **Authorization** uses Pundit (`app/policies/`). **Internationalization** keys live in `config/locales/`, with the user-facing locale selectable via `LocaleController`. **Notifications** use the [Noticed](https://github.com/excid3/noticed) gem (delivery methods in `app/notifiers/delivery_methods/`); admin alerts route through `AdminNotificationService`. See [Reference → Notifiers](../reference/notifiers.md) for the full catalog.
-
-## Configuration surface
-
-| Concern | Where it lives |
-|---------|----------------|
-| Supported currencies and asset UUIDs | `config/settings.yml` → `supported_assets` |
-| Whitelist (gated launch) | `config/settings.yml` → `whitelist` |
-| Mixin OAuth URL | `config/settings.yml` → `mixin_oauth_path` |
-| Mixin bot credentials | `config/credentials/*.yml.enc` under `quill_bot.*` |
-| ActiveRecord encryption keys | `config/credentials/...` under `active_record_encryption.*` |
-| PostHog project token | `config/credentials/...` under `posthog.project_token` (optional `posthog.host`) |
-| Local overrides | Copy `config/settings.yml` to `config/settings.local.yml` |
-
-Local development typically only needs `config/settings.local.yml` plus credentials.
-
-## Where to look next
-
-- [Value net](./value-net.md) — rules that drive `DistributeService`
-- [Content storage](./content-storage.md) — where published content lives
-- [Reference → Services](../reference/services.md) — command/query objects wiring the request flow
-- [Reference → Background jobs](../reference/background-jobs.md) — every ActiveJob class and queue
-- [AGENTS.md](../../AGENTS.md) — agent-oriented context
+[`config/settings.yml`](../../config/settings.yml) defines shared non-secret settings such as the host, supported assets, and gate limits. Rails credentials hold integration keys. Use the [local development guide](../how-to/local-development.md) for environment overrides.
