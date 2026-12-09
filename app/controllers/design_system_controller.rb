@@ -6,7 +6,7 @@
 # environments (any of `Rails.env.production?`). This is internal
 # documentation for engineers and AI agents working on the codebase; the
 # public-facing design system contract lives at
-# `specs/011-comprehensive-ui-refactor/contracts/` and is reviewed via PR,
+# `docs/reference/design-system.md` and is reviewed via PR,
 # not a public URL.
 
 class DesignSystemController < ApplicationController

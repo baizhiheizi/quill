@@ -2,7 +2,7 @@
 
 module DashboardHelper
   # Shared section list for shared/_dashboard_rail and shared/_dashboard_tabbar
-  # (specs/005-dashboard-ux-redesign) — single source of truth for the 5
+  # (dashboard IA) — single source of truth for the 5
   # grouped nav destinations so desktop/mobile never diverge (FR-006).
   def dashboard_rail_sections
     [

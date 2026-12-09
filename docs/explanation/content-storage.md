@@ -4,7 +4,7 @@
 
 ## Why this page exists
 
-Quill once uploaded published content to [Arweave](https://www.arweave.org/) and included a [Mirror.xyz](https://mirror.xyz/) import flow. Both were removed in #1582 and formalized by [`openspec/specs/content-storage/spec.md`](../../openspec/specs/content-storage/spec.md), which defines the `content-storage` capability and its out-of-scope guarantees.
+Quill once uploaded published content to [Arweave](https://www.arweave.org/) and included a [Mirror.xyz](https://mirror.xyz/) import flow. Both were removed in #1582, and the guarantees below are the standing contract recorded on this page.
 
 ## What is stored where
 
@@ -39,6 +39,6 @@ Historical migrations such as `db/migrate/20220810031609_create_arweave_transact
 
 ## Capability guardrail and further reading
 
-The `content-storage` capability says Quill stores published content in PostgreSQL and ActiveStorage and serves it without external lookups. Any future Arweave, Filecoin, IPFS, or similar mirror must update [`openspec/specs/content-storage/spec.md`](../../openspec/specs/content-storage/spec.md) first; the spec is the source of truth, not this page.
+The standing contract is: Quill stores published content in PostgreSQL and ActiveStorage and serves it without external lookups — on publish, no job enqueues an upload to an external permanence network, and on read, no external lookup is performed. **This page is the source of truth for that contract**: any future Arweave, Filecoin, IPFS, or similar mirror must update this page first, including what would be stored externally, when, and what happens when the external copy is unavailable.
 
 See also [Architecture → Persistence](./architecture.md#persistence), [Reference → Background jobs](../reference/background-jobs.md#articles), and [Value net](./value-net.md) for adjacent publishing, job, and payment flows.

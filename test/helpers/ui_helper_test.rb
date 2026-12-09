@@ -166,7 +166,7 @@ class UiHelperTest < ActionView::TestCase
   test "render_value_note is text-only and never emits a filled badge background" do
     html = render_value_note("+40", label: "early reader", format: :percent)
 
-    # reward-text is the specced utility (specs/011 T009) composing
+    # reward-text is the specced utility (design system) composing
     # font-mono text-[13px] text-reward.
     assert_includes html, "reward-text"
     assert_includes html, "+40%"

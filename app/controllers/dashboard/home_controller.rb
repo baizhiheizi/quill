@@ -9,7 +9,7 @@ class Dashboard::HomeController < Dashboard::BaseController
   # plus two small `.limit(3)` recency queries following the exact
   # `.includes(...)` eager-loading shape already used by
   # `Dashboard::ArticlesController#index` — no new queries, jobs, or caching
-  # layer (specs/005-dashboard-ux-redesign data-model.md "Dashboard Overview").
+  # layer (the dashboard overview in docs/explanation/architecture.md).
   def index
     @active_section = :overview
     @is_author = current_user.articles_count > 0

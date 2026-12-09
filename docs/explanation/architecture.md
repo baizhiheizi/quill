@@ -14,6 +14,8 @@
 
 All five share the same models (`Article`, `Order`, `User`, `Currency`, …) and policies (`app/policies/`), but live in separate `app/controllers/<surface>/` directories and route draws (`config/routes/<surface>.rb`).
 
+The dashboard (`Dashboard::HomeController`) is organised into five sections — **Overview**, **Read**, **Write**, **Finances**, and **Account** — each a workspace reusing the shared rail/tabbar chrome. Legacy dashboard paths (readings, authorings, settings, stats) redirect to their canonical section equivalents, preserving tab params where present.
+
 ## Subsystems
 
 ### Article lifecycle
@@ -55,7 +57,9 @@ The application is the **sole source of truth** for published article content �
 
 ## Cross-cutting concerns
 
-**Authentication** runs through `SessionsController` (Mixin OAuth, Twitter); API access tokens live on `AccessToken`. **Authorization** uses Pundit (`app/policies/`). **Internationalization** keys live in `config/locales/`, with the user-facing locale selectable via `LocaleController`. **Notifications** use the [Noticed](https://github.com/excid3/noticed) gem (delivery methods in `app/notifiers/delivery_methods/`); admin alerts route through `AdminNotificationService`. See [Reference → Notifiers](../reference/notifiers.md) for the full catalog.
+**Cross-locale visibility:** article discovery is global — a visitor's locale preference drives UI chrome only, never which articles they can see. The feed, search, tag pages, and active-author lists return articles in every language; each article stays a single-locale record (no per-locale translations), and its `locale` column (populated by CLD detection on save) is used for labelling and admin filtering, not for hiding content.
+
+**Authentication** runs through standard OmniAuth: `POST /auth/mixin` starts the Mixin strategy (`config/initializers/omniauth.rb`, scope `PROFILE:READ`, CSRF-protected via `omniauth-rails_csrf_protection`), and `Oauth::CallbacksController#create` completes it. The callback normalizes the auth hash and signs in via `Oauth::SignIn` (upserting `UserAuthorization`, finding-or-creating the `User`, refreshing Messenger profile fields) — see [Reference → Services](../reference/services.md#oauth-sign-in). `SessionsController` only renders the login entry (auto-redirect inside the Mixin Messenger webview) and owns the legacy Twitter account-linking flow. API access tokens live on `AccessToken`. **Authorization** uses Pundit (`app/policies/`). **Internationalization** keys live in `config/locales/`, with the user-facing locale selectable via `LocaleController`. **Notifications** use the [Noticed](https://github.com/excid3/noticed) gem (delivery methods in `app/notifiers/delivery_methods/`); admin alerts route through `AdminNotificationService`. See [Reference → Notifiers](../reference/notifiers.md) for the full catalog.
 
 ## Configuration surface
 

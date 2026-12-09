@@ -167,7 +167,6 @@ module DesignSystem
       log
       coverage
       app/assets/builds
-      docs/superpowers/specs/opendesign-011
     ].freeze
 
     def self.run(root_path, phase: nil)

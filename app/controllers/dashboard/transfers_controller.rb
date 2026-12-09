@@ -4,7 +4,7 @@ class Dashboard::TransfersController < Dashboard::BaseController
   def index
     @tab = params[:tab] || "all"
 
-    # "all" powers the unified Finances view (specs/005-dashboard-ux-redesign,
+    # "all" powers the unified Finances view (dashboard IA,
     # FR-021) — reader-reward and author-revenue transfers together, each row
     # attributed to its role by `dashboard/transfers/_transfer.html.erb`. The
     # Write/Read workspace embeds keep passing an explicit `tab:` so their

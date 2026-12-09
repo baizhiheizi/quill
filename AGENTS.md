@@ -109,9 +109,10 @@ design system. The single source-of-truth is:
 - **`app/assets/stylesheets/application.tailwind.css`** — the token layer
   (color, type, radius, spacing). No view should declare a new hex literal;
   register it in the token layer and consume it via Tailwind utilities.
-- **`specs/011-comprehensive-ui-refactor/contracts/`** — the written
-  contracts each primitive must satisfy.
-- **`bin/lint-design-system`** — enforces DS001..DS013; CI fails on any
+- **[`docs/reference/design-system.md`](docs/reference/design-system.md)** — the
+  written contract: tokens, primitives, and lint rules DS001–DS014 that every
+  primitive must satisfy.
+- **`bin/lint-design-system`** — enforces DS001..DS014; CI fails on any
   blocking violation.
 
 ## Code Conventions
@@ -126,14 +127,16 @@ design system. The single source-of-truth is:
 
 ## UI/UX Skills
 
-This project is a **server-rendered Rails web app** (Turbo, Stimulus, Tailwind, ERB). Two UI/UX skills are installed but target different platforms:
+Agent skills, commands, and prompts are **not tracked in this repo** — the agent tool folders (`.agents/`, `.claude/`, `.cursor/`, `.opencode/`) are gitignored and regenerated locally by each tool. What is tracked is the design system those skills must follow: [`docs/reference/design-system.md`](docs/reference/design-system.md).
+
+This project is a **server-rendered Rails web app** (Turbo, Stimulus, Tailwind, ERB). UI/UX skills target different platforms:
 
 | When to use | Skill | Scope |
 |---|---|---|
-| **Web UI review, accessibility audit, or web interface compliance** | `web-design-guidelines` | Desktop/web — matches this project's stack |
-| **Mobile-app design system generation** (colors, typography, chart selection, UX patterns) | `ui-ux-pro-max` | Mobile/React-Native-oriented design intelligence DB — **do not use its stack-specific steps or checklist for this Rails web project** |
+| **Web UI review, accessibility audit, or web interface compliance** | `web-design-guidelines` (if installed locally) | Desktop/web — matches this project's stack |
+| **Mobile-app design system generation** (colors, typography, chart selection, UX patterns) | `ui-ux-pro-max` (if installed locally) | Mobile/React-Native-oriented design intelligence DB — **do not use its stack-specific steps or checklist for this Rails web project** |
 
-**Routing rule:** For any UI review, accessibility check, or web UX work in this repository, use `web-design-guidelines`. The `ui-ux-pro-max` skill provides platform-agnostic design-system data (color palettes, font pairings, UX guidelines) that may supplement design decisions, but its stack examples (`react-native-vector-icons`, `hitSlop`, `safe-area`, bottom tab bars) do not apply to this web stack.
+**Routing rule:** For any UI review, accessibility check, or web UX work in this repository, use `web-design-guidelines` when available. The `ui-ux-pro-max` skill provides platform-agnostic design-system data (color palettes, font pairings, UX guidelines) that may supplement design decisions, but its stack examples (`react-native-vector-icons`, `hitSlop`, `safe-area`, bottom tab bars) do not apply to this web stack.
 
 ## Testing Conventions
 
@@ -173,17 +176,6 @@ bin/rails db:migrate
 ```
 
 Re-run `annotaterb` in development if model annotations are stale.
-
-### Cursor agents (local)
-
-Each domain has a focused assistant and a self-contained full runner. The full runner spins up a clean worktree, dedicates a branch, round-robins tasks, commits memory in the run draft PR, updates the monthly issue, and returns to your starting branch.
-
-| Domain | Focused | Full runner | Memory |
-|---|---|---|---|
-| Tests | `/test-assist <instructions>` | `/test-improver` | `.cursor/test-improver/memory.md` (see `.cursor/skills/test-improver/SKILL.md`) |
-| Perf | `/perf-assist <instructions>` | `/perf-improver` | `.cursor/perf-improver/memory.md` (see `.cursor/skills/perf-improver/SKILL.md`) |
-
-Both require `gh auth login`.
 
 ## Gotchas
 

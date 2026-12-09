@@ -38,6 +38,10 @@ Adjust lane assignments in `config/queue.yml` (Solid Queue config). The runner i
 | `transfers/` | `MonitorJob` | `low` | Alerts when transfers remain unprocessed longer than 12 hours |
 | `transfers/` | `CacheStatsJob` | `low` | Refreshes per-transfer statistics used by the author dashboard |
 
+## Stale transfers
+
+A `Transfer` can be marked **stale** by an admin (`POST /admin/transfers/:id/stale`, `Transfer#stale!`) — for rows that can never succeed, e.g. recipient formats obsoleted by Mixin Network upgrades. Stale transfers are excluded from the `Transfer.unprocessed` scope, so neither `Transfers::ProcessPendingJob` nor the monitor sweep picks them up again; they appear only under the admin list's `stale` filter (`Transfer.stale`). Only unprocessed transfers can be marked stale (a processed one is rejected), and an admin can **reactivate** one (`POST /admin/transfers/:id/reactivate`) to return it to the unprocessed queue. Staling clears `retry_at` and records `stale_at` / `staled_by_id`; it emits no notification.
+
 ## Adding a new job
 
 1. Place the file under `app/jobs/<domain>/<verb>_job.rb`; inherit from `ApplicationJob` and call `queue_as :default` (or `:critical` / `:low` as appropriate).

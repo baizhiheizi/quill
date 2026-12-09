@@ -14,6 +14,9 @@ Quill is a Web3 paid-publishing platform that builds a **value net** between aut
 | Look up a service object or background job | [Reference → Services](./reference/services.md), [Reference → Background jobs](./reference/background-jobs.md) |
 | Look up a notifier (web flash, ActionCable, Mixin bot) | [Reference → Notifiers](./reference/notifiers.md) |
 | Look up a frontend Stimulus controller | [Reference → Stimulus controllers](./reference/stimulus-controllers.md) |
+| Look up a design-system token, primitive, or lint rule | [Reference → Design system](./reference/design-system.md) |
+| Understand Mixin API throttling / the rate gate | [Reference → Mixin API rate gate](./reference/mixin-api-gate.md) |
+| Deploy with Kamal | [How-to → Deploy with Kamal](./how-to/deploy-with-kamal.md) |
 
 ## Documentation map
 
@@ -25,12 +28,15 @@ docs/
 │   ├── architecture.md           # subsystem overview: web, dashboard, admin, API, jobs
 │   └── content-storage.md        # where published article content lives (post-Arweave)
 ├── how-to/                       # Problem-oriented (Diátaxis: how-to guides)
-│   └── local-development.md      # bootstrap a working dev environment
+│   ├── local-development.md      # bootstrap a working dev environment
+│   └── deploy-with-kamal.md      # production deploys via the Release workflow
 ├── reference/                    # Information-oriented (Diátaxis: reference)
 │   ├── api.md                    # HTTP API surface (JSON endpoints)
 │   ├── services.md               # app/services/* command/query objects
-│   ├── background-jobs.md        # app/jobs/* ActiveJob classes
+│   ├── background-jobs.md        # app/jobs/* ActiveJob classes (+ stale transfers)
 │   ├── notifiers.md              # app/notifiers/* Noticed event classes + delivery methods
+│   ├── design-system.md          # tokens, primitives, and lint rules DS001–DS014
+│   ├── mixin-api-gate.md         # per-scope Mixin API rate gating
 │   └── stimulus-controllers.md   # app/javascript/controllers/* — catalog + lifecycle patterns
 └── tutorials/                    # Learning-oriented (Diátaxis: tutorials)
     └── (placeholder)             # guided walkthroughs will live here

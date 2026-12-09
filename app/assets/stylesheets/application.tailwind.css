@@ -22,7 +22,7 @@
   prefersdark: false;
   color-scheme: light;
 
-  /* Editorial redesign (§4.1 of docs/superpowers/specs/2026-07-03-ui-redesign-design.md):
+  /* Editorial redesign (see docs/reference/design-system.md):
    * near-grayscale base + one cobalt accent, reserved for actions/links/focus. */
   --color-base-100: #ffffff;
   --color-base-200: #fafafa;
@@ -45,7 +45,7 @@
   --color-error: #f3463f;
   --color-error-content: #ffffff;
 
-  /* Reward/bonus tint (text-only — never a filled badge, see §6.2) */
+  /* Reward/bonus tint (text-only — never a filled badge, see docs/reference/design-system.md) */
   --color-reward: #92661c;
 
   --radius-selector: 1rem;
@@ -88,7 +88,7 @@
 }
 
 @theme {
-  /* Editorial type pairing (§4.2): serif display for headlines, sans for
+  /* Editorial type pairing (docs/reference/design-system.md): serif display for headlines, sans for
    * UI + body copy (including article body — matches Chinese-reader norms). */
   --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Hiragino Kaku Gothic ProN', 'Microsoft YaHei', 'Yu Gothic', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Newsreader', 'Noto Serif SC', 'Songti SC', 'Hiragino Mincho ProN', 'Yu Mincho', 'STSong', 'SimSun', ui-serif, Georgia, serif;
@@ -133,7 +133,7 @@
   }
 }
 
-/* Neutral chip style for topic tags (§6.2) — replaces the pastel
+/* Neutral chip style for topic tags (docs/reference/design-system.md) — replaces the pastel
  * tag-style-0..5 per-category color system (all call sites migrated). */
 @utility tag-chip {
   @apply rounded-full bg-base-200 text-base-content/70;
@@ -146,7 +146,7 @@
   @apply prose dark:prose-invert prose-headings:font-display prose-blockquote:not-italic prose-img:mx-auto prose-img:rounded-md prose-img:shadow-md xl:prose-lg mx-auto max-w-none break-words prose-blockquote:border-primary prose-pre:rounded-lg prose-pre:border prose-pre:border-base-content/10 prose-pre:bg-base-200 prose-pre:text-base-content dark:prose-pre:bg-base-200 dark:prose-pre:text-base-content dark:prose-code:bg-base-300 dark:prose-code:text-base-content;
 }
 
-/* Paywall fade boundary (§6.3): mask fades the preview text; an ::after scrim
+/* Paywall fade boundary (docs/reference/design-system.md): mask fades the preview text; an ::after scrim
  * adds base-100 opacity + backdrop blur so the unlock card sits on a clean
  * surface instead of bleeding through. */
 @utility paywall-fade-mask {
@@ -217,11 +217,11 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
- * Design-system token layer (specs/011-comprehensive-ui-refactor/contracts/tokens.md)
+ * Design-system token layer (docs/reference/design-system.md)
  * ─────────────────────────────────────────────────────────────────────────
  *
  * This block declares the brand-spec tokens from the OpenDesign value-net
- * redesign (docs/superpowers/specs/opendesign-011/) as :root CSS custom
+ * redesign as :root CSS custom
  * properties so every primitive + view can consume them. Tailwind utility
  * equivalents (bg-base-100, text-base-content, etc.) come from the existing
  * @plugin 'flyonui/theme' blocks above; the variables here power the few

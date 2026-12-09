@@ -46,16 +46,28 @@ Same two modes as `MarkdownRenderService`, but for ActionText content. Reuses th
 
 ### `ArticleSearchService` — [`app/services/article_search_service.rb`](../../app/services/article_search_service.rb)
 
-Single-call query object that assembles an article scope from optional parameters:
+Web-feed composition over `ArticleVisibility` ([`app/services/article_visibility.rb`](../../app/services/article_visibility.rb), the single owner of the "which articles may this viewer see" rule — blocked-author hiding, the 64-char query cap, search fields). The service maps feed params to a scope:
 
-- `query` — Ransack across title, intro, author name, tag names
-- `tag` — substring on `tags.name`
-- `filter` — arbitrary Ransack hash
-- `time_range` — article creation time
-- `current_user` — locale + exclude blocked authors
-- `locale` — defaults to the user's locale when no query is present
+- `query` — Ransack across title, intro, author name, tag names (via `ArticleVisibility::Query#searching`)
+- `tag` — exact tag name (`#tagged`)
+- `filter` — `lately` / `revenue` / `subscribed` / `bought` ordering or scoping (`bought` bypasses blocked-author hiding, since it lists what the viewer already paid for)
+- `time_range` — `week` / `month` / `year` publication window
+- `current_user` — drives blocked-author exclusion and the `subscribed`/`bought` filters
 
-Used by `ArticlesController#index` and the dashboard search.
+There is **no locale parameter**: visibility never filters by the visitor's locale, so the catalogue is the same for every locale (see [Architecture → Cross-locale visibility](../explanation/architecture.md#cross-cutting-concerns)). The article's own `locale` column is populated by CLD detection on save and used for labelling/admin filtering only.
+
+Used by `ArticlesController#index`. The JSON API, home page active-authors frame, and article-reference picker call `ArticleVisibility` predicates directly rather than going through this service.
+
+## OAuth sign-in
+
+### `Oauth::SignIn` — [`app/services/oauth/sign_in.rb`](../../app/services/oauth/sign_in.rb)
+
+The shared post-authentication pipeline behind `Oauth::CallbacksController`. `.normalize(omniauth_auth)` validates the OmniAuth auth hash (currently only the `mixin` provider is supported) and returns an `Oauth::NormalizedIdentity` (provider, uid = Mixin `user_id`, access token, raw profile); every failure raises `Oauth::SignInError`. `.call(identity:, request_info:)` then:
+
+1. Upserts `UserAuthorization` on `(provider, uid)`, merging `raw` and `access_token`.
+2. Returns the linked user (refreshing name/biography from the provider for Messenger users) or creates a new `User` from the Mixin profile fields — never a partial user without an authorization, or vice versa.
+
+`Oauth::CallbacksController#create` creates the session, fires PostHog identify/capture and `notify_for_login`, and redirects to the safe `return_to` (or home). Rate limiting (`MixinBot::RateLimitError`) and `SignInError` redirect back with an alert and no session — see [Reference → Mixin API rate gate](./mixin-api-gate.md). Twitter account linking intentionally remains on the legacy `SessionsController` paths.
 
 ## Tag management
 
@@ -68,10 +80,6 @@ Reconciles an article's tag list with the supplied tag names — creates missing
 ### `AdminNotificationService` — [`app/services/admin_notification_service.rb`](../../app/services/admin_notification_service.rb)
 
 Sends plain-text or post messages to the admin Mixin group conversation. No-ops when `Rails.application.credentials.dig(:admin, :group_conversation_id)` is blank, so it's safe in development without secrets.
-
-### `TextNotificationService` — [`app/services/text_notification_service.rb`](../../app/services/text_notification_service.rb)
-
-Thin wrapper around `AdminNotificationService#text` for short payloads. Used by notifiers and admin actions.
 
 ## Service conventions
 

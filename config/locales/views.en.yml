@@ -345,7 +345,7 @@ en:
   reconnect: Reconnect
   stats: Stats
 
-  # specs/011-comprehensive-ui-refactor — value-net design system
+  # value-net design system
   ds_platform_label: PLATFORM
   ds_fair_subhead: |
     Live platform numbers — readers, articles, and how value has been split

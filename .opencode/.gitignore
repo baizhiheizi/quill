@@ -1,0 +1,4 @@
+# Agent-local skills/commands/prompts are not tracked in this repo.
+# Tools regenerate them locally; only this ignore file is committed.
+*
+!.gitignore

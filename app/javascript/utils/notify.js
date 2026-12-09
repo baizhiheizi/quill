@@ -1,7 +1,5 @@
-// specs/011-comprehensive-ui-refactor — T049.
-//
-// Toast template uses design-system icon utilities (i-[tabler--*]) instead
-// of hand-rolled SVG strings. See contracts/primitives.md#notification-card.
+// Toast notification template — uses design-system icon utilities (i-[tabler--*]) instead
+// of hand-rolled SVG strings. See docs/reference/design-system.md (notification card).
 //
 // Color tokens per type come from Tailwind utilities (text-info, bg-info/10,
 // etc.); the four notification kinds use semantic colors that already exist

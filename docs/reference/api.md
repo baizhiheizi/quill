@@ -76,6 +76,18 @@ Returns the dashboard's reader-invitation validation rules.
 
 Unmatched paths fall through to `API::HomeController#index`, returning `{"message":"Not found"}` with `404`.
 
+## Avatars
+
+Author objects in article responses (`GET /api/articles`, `GET /api/articles/:uuid`, and the article-references picker) expose avatar state explicitly:
+
+| Field | Meaning |
+|-------|---------|
+| `author.avatar` | Image URL (ActiveStorage upload, else the OAuth `avatar_url`), or `null` when the author has no real avatar image |
+| `author.avatar_seed` | The author's `mixin_uuid` — seed for deterministic client-side placeholders |
+| `author.avatar_initials` | Initials computed from the author name (first grapheme of each of the first two words), for placeholder rendering |
+
+There is **no external avatar-generation fallback**: no field ever contains a third-party generated-avatar URL (e.g. multiavatar). Clients render a missing avatar as an initials placeholder derived from `avatar_seed` + `avatar_initials` — the same rule the web UI uses in `app/views/shared/_avatar.html.erb` (initials on a background color deterministically derived from `mixin_uuid`, so the same user always gets the same color). Server contexts that require a fetchable image URL (bot notification icons, share cards) fall back to the platform icon asset instead.
+
 ## Errors
 
 Every error returns the same envelope — a single `message` string from [`API::RenderingHelper`](../../app/controllers/concerns/api/rendering_helper.rb). On `422`, the message joins `article.errors.full_messages` (not an `errors` array).
