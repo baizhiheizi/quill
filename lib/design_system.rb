@@ -8,7 +8,7 @@
 # The reference page lives at app/views/design_system/ and is rendered by
 # DesignSystemController#show at /design-system.
 #
-# See specs/011-comprehensive-ui-refactor/contracts/ for the contracts each
+# See docs/reference/design-system.md for the contracts each
 # module + primitive must satisfy.
 
 module DesignSystem

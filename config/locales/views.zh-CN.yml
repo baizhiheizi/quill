@@ -345,7 +345,7 @@ zh-CN:
   reconnect: 重新连接
   stats: 统计
 
-  # specs/011-comprehensive-ui-refactor — value-net 设计系统
+  # value-net 设计系统
   ds_platform_label: 平台
   ds_fair_subhead: |
     平台实时数据 — 读者、文章，以及价值在作者、早期读者与平台之间的分配方式。

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Static pages (specs/011-comprehensive-ui-refactor) — rendered under the
+# Static pages (design system — docs/reference/design-system.md) — rendered under the
 # public layout so they share the masthead + design system with the rest of
 # the public reader experience.
 class PagesController < ApplicationController

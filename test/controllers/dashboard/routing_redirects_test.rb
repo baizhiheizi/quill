@@ -3,7 +3,7 @@
 require "test_helper"
 
 # Every pre-redesign dashboard path enumerated in
-# specs/005-dashboard-ux-redesign/data-model.md's Route Redirect Map must keep
+# the dashboard route redirect map (docs/explanation/architecture.md) must keep
 # resolving (FR-030/SC-008) once routes are regrouped under the new
 # Overview/Write/Read/Finances/Account sections.
 class Dashboard::RoutingRedirectsTest < ActionController::TestCase

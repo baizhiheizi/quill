@@ -4,14 +4,14 @@
 # bin/perf-baseline-capture — capture a frontend-efficiency baseline.
 #
 # Writes the output of `bin/measure-frontend-efficiency` to
-# specs/011-comprehensive-ui-refactor/perf/<timestamp>.txt and prints the
-# most recent baseline file path to stdout. Used to gate Phase 7
+# tmp/perf-baselines/<timestamp>.txt and prints the
+# captured baseline file path to stdout. Used to gate
 # acceptance (no metric regresses > 5% vs baseline).
 
 require "fileutils"
 
 ROOT = File.expand_path("..", __dir__)
-PERF_DIR = File.join(ROOT, "specs", "011-comprehensive-ui-refactor", "perf")
+PERF_DIR = File.join(ROOT, "tmp", "perf-baselines")
 FileUtils.mkdir_p(PERF_DIR)
 
 timestamp = Time.now.utc.strftime("%Y%m%dT%H%M%SZ")

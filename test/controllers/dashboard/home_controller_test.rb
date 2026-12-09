@@ -3,7 +3,7 @@
 require "test_helper"
 
 # `Dashboard::HomeController#index` composes the new dashboard Overview
-# (specs/005-dashboard-ux-redesign) instead of redirecting into "My Reading" —
+# (dashboard IA) instead of redirecting into "My Reading" —
 # verify it renders (not redirects) and shows role-appropriate content for a
 # zero-activity user, a reader-only user, and an author.
 class Dashboard::HomeControllerTest < ActionController::TestCase

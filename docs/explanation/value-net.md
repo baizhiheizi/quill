@@ -1,52 +1,44 @@
 # The value net
 
-> **30-second summary:** Every payment for an article is split three ways — 10% to the platform, 50% to the author, 40% pro-rata to **earlier readers** of that same article. Implemented in `Orders::DistributeService`; run as a background job per order.
+Quill rewards people who paid for an article before later readers arrived. The default article split is **10% platform, 40% earlier readers, 50% author**. The item stores its ratios, and the author's actual payout is the remainder after fees and other payouts. With no earlier readers, their share stays with the author.
 
 ## How the split works
 
-On most Web3 publishing platforms, **first buyers** carry all the risk — paying before any social proof, missing the windfall if the article succeeds — so Quill reframes each article as a small economy rewarding readers who **went first**.
+[`Orders::Distributable`](../../app/models/concerns/orders/distributable.rb) selects buy and tip orders (`buy_article` and `reward_article`) for the same article with both an earlier `id` and an earlier `created_at`. Citation orders do not add weight. Buy and tip amounts for the same reader are combined by Mixin UUID. Shares are proportional to the earlier orders' `total` if their asset matches the current order; otherwise the service weights them by `value_btc`.
 
-The 40% early-reader share divides pro-rata by what each earlier reader paid; tips count too (a tipper is a buyer for future rewards), so paying more increases both your share of future pools and the size of those pools.
+For example, three readers each pay 100 sats in order. With the default ratios and no reference or collection shares:
 
-### Worked example
+| Payment | Platform | Author | Earlier readers |
+| --- | ---: | ---: | --- |
+| A pays 100 | 10 | 90 | None |
+| B pays 100 | 10 | 50 | A gets 40 |
+| C pays 100 | 10 | 50 | A and B get 20 each |
 
-Three readers pay `100 sats` each for article X, in order:
+The author receives 190 sats, the platform keeps 30, and the readers receive 80 altogether.
 
-| Order | Platform (10%) | Author (50%) | Early-reader pool (40%) | Distribution |
-|-------|---------------:|-------------:|------------------------:|--------------|
-| A first | 10 | 90 | 0 | No earlier readers |
-| B second | 10 | 45 | 40 | A is the only earlier reader → gets all 40 |
-| C third | 10 | 45 | 40 | A and B paid equal → each gets 20 |
+### References, collections, and rounding
 
-After C: A netted 150 sats, B 65, author 90. If D pays 200, the 80-sat pool splits proportionally across A, B, C's 300-sat history — each ~26.67 sats.
+- Each cited article's author earns its configured reference ratio of the payment total.
+- A configured collection share is divided equally among buyers of the parent collection. A purchase **of the collection itself** pays the platform and collection author; it does not reward earlier buyers.
+- Payouts are floored to eight decimal places. Reader and reference shares below `0.00000001` are skipped; the per-buyer collection share must be strictly greater than that minimum. Remaining amounts go into the author remainder; an article author payout below the minimum is skipped.
+- Transfers use `payment.asset_id`, even when BTC values determine the weights. MixPay pre-orders settle in the item's asset; an incoming payment in a different asset is refunded instead of creating an order.
 
-## Rules at the edge
+## Settlement targets
 
-- **One share per reader, not per order.** A reader who both *bought* and *rewarded* the same article folds together in `Orders::DistributeService#collect_early_readers`.
-- **Mixed currencies fall back to BTC value.** When pool and order span different `asset_id`s, shares are weighted by `Order#value_btc` instead of `total`; only historical weights are converted (the new order joins in its own asset).
-- **Below the floor, no transfer.** A share under `Orders::DistributeService::MINIMUM_AMOUNT` (`0.00000001`) rolls into author revenue; if the remainder is sub-floor, the author transfer is skipped too.
-- **References and collections pay first.** `[Reference]` articles and the parent `[Collection]` are paid out of `total` **before** the 50/40 split; the author gets what's left.
-- **Payout asset is `payment.asset_id`.** Multi-asset payment is handled by MixPay, settling in each item's own asset (4swap path is gone).
+| Payout | Mixin recipient |
+| --- | --- |
+| Platform (`quill_revenue`) | `QuillBot.api.client_id` |
+| Author | Item author's `mixin_uuid` |
+| Early reader | Earlier order buyer's `mixin_uuid` |
+| Reference | Cited article author's `mixin_uuid` |
+| Collection share | Collection order buyer's `mixin_uuid` |
 
-## Where it lives in the codebase
+Every revenue transfer debits `payment.wallet_id`. If the platform bot received the payment, it retains its fee and no transfer to itself is created. [`Order#all_transfers_generated?`](../../app/models/order.rb) checks the sum of transfers from the funding wallet against the order total, minus the platform's retained share when applicable. Completion means transfer records exist; processing them is separate.
 
-The split is implemented by [`Orders::DistributeService`](../../app/services/orders/distribute_service.rb), invoked per order via [`Orders::DistributeJob`](../../app/jobs/orders/distribute_job.rb) and flushed in batches by [`Orders::BatchDistributeJob`](../../app/jobs/orders/batch_distribute_job.rb). The service is idempotent and short-circuits on `Order#completed?`. `Order#order_type` distinguishes `:buy_article` and `:reward_article` (both count toward the early-reader pool) from `:cite_article` (which does not); the other key symbols are referenced inline in [Rules at the edge](#rules-at-the-edge).
+No application code provisions Mixin wallets. `User#wallet_id` and `Article#wallet_id` only read existing wallet rows, and existing rows remain available to admin tooling. Keep it that way: provisioning a Mixin Network user is a billed action, so it must be an explicit decision rather than a side effect of a lookup.
 
-## Settlement targets (post #1797)
+## Distribution and retries
 
-Per-article and per-user Mixin wallets are no longer created — provisioning costs 0.5 USDT (`MixinBot::CREATE_USER_BILLING_INCREMENT`), and reading a wallet id must not silently spend money (#1790 §2.4). Existing rows stay for admin tooling; new wallets come only from the admin console.
+[`Orders::DistributeJob`](../../app/jobs/orders/distribute_job.rb) resolves the order by `trace_id` and calls [`Orders::DistributeService`](../../app/services/orders/distribute_service.rb). The service locks the order row, skips completed orders, and uses deterministic transfer trace IDs to make retries safe. [`Orders::BatchDistributeJob`](../../app/jobs/orders/batch_distribute_job.rb) re-enqueues paid orders on its [recurring schedule](../../config/recurring.yml).
 
-| Recipient | Identity used (opponent) |
-|-----------|--------------------------|
-| **Platform fee** (`quill_revenue`) | `QuillBot.api.client_id` |
-| **Author revenue** | `author.mixin_uuid` (from OAuth) |
-| **Early-reader revenue** | `buyer.mixin_uuid` (login) |
-| **Reference revenue** | `reference.author.mixin_uuid` (cited article's author) |
-| **Collection revenue** | `_order.buyer.mixin_uuid` |
-
-Revenue transfers always debit the wallet that funded the payment (`transfers.wallet_id = payment.wallet_id`): the platform bot when the payment landed there — in which case its own fee stays in place and no `quill_revenue` transfer is emitted — otherwise the external wallet that received the payment. `Order#all_transfers_generated?` states the matching ledger invariant.
-
-## Further reading
-
-- [Architecture](./architecture.md) — how the distribution fits into the system.
-- [Reference → Background jobs](../reference/background-jobs.md#orders) — worker queue configuration.
+When changing settlement, start with the [distribution service tests](../../test/services/orders/) and [`test/models/order_test.rb`](../../test/models/order_test.rb).

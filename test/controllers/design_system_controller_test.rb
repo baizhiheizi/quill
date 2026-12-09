@@ -52,6 +52,6 @@ class DesignSystemControllerTest < ActionDispatch::IntegrationTest
   test "the contracts link points at the source repository" do
     get "/design-system"
 
-    assert_match %r{href="#{Regexp.escape(Settings.github_repo_url)}/blob/#{Regexp.escape(Settings.github_source_branch)}/specs/011-comprehensive-ui-refactor/contracts/README\.md"}, @response.body
+    assert_match %r{href="#{Regexp.escape(Settings.github_repo_url)}/blob/#{Regexp.escape(Settings.github_source_branch)}/docs/reference/design-system\.md"}, @response.body
   end
 end

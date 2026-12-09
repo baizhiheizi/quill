@@ -32,7 +32,7 @@ Rails.application.routes.draw do
   # health check
   get "up", to: "rails/health#show", as: :rails_health_check
 
-  # design-system reference page (specs/011-comprehensive-ui-refactor)
+  # design-system reference page (design system — docs/reference/design-system.md)
   get "design-system", to: "design_system#show", as: :design_system
 
   # error pages

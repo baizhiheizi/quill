@@ -1,52 +1,36 @@
-# Quill Documentation
+# Quill documentation
 
-Quill is a Web3 paid-publishing platform that builds a **value net** between authors and readers using an early-reader rewards mechanism. This documentation follows the [Diátaxis](https://diataxis.fr/) framework so each page has a single, predictable purpose.
+Start with [AGENTS.md](../AGENTS.md) for repo conventions and quick checks, or pick the page closest to your task.
 
-## Where to start
+## How-to guides
 
-| If you want to… | Read |
-|------------------|------|
-| Understand the value net and why Quill exists | [Explanation → Value net](./explanation/value-net.md) |
-| See how the system fits together | [Explanation → Architecture](./explanation/architecture.md) |
-| Understand where article content lives (PostgreSQL + ActionText + ActiveStorage, post-Arweave) | [Explanation → Content storage](./explanation/content-storage.md) |
-| Set up a local development environment | [How-to → Set up local development](./how-to/local-development.md) |
-| Create or update an article through the API | [Reference → HTTP API](./reference/api.md) |
-| Look up a service object or background job | [Reference → Services](./reference/services.md), [Reference → Background jobs](./reference/background-jobs.md) |
-| Look up a notifier (web flash, ActionCable, Mixin bot) | [Reference → Notifiers](./reference/notifiers.md) |
-| Look up a frontend Stimulus controller | [Reference → Stimulus controllers](./reference/stimulus-controllers.md) |
+- [Local development](how-to/local-development.md): prepare the databases, run the app, and verify changes.
+- [Deploy with Kamal](how-to/deploy-with-kamal.md): release, inspect running roles, and roll back.
 
-## Documentation map
+## Reference
 
-```
-docs/
-├── README.md                     # this file
-├── explanation/                  # Understanding-oriented (Diátaxis: explanation)
-│   ├── value-net.md              # the early reader rewards mechanism
-│   ├── architecture.md           # subsystem overview: web, dashboard, admin, API, jobs
-│   └── content-storage.md        # where published article content lives (post-Arweave)
-├── how-to/                       # Problem-oriented (Diátaxis: how-to guides)
-│   └── local-development.md      # bootstrap a working dev environment
-├── reference/                    # Information-oriented (Diátaxis: reference)
-│   ├── api.md                    # HTTP API surface (JSON endpoints)
-│   ├── services.md               # app/services/* command/query objects
-│   ├── background-jobs.md        # app/jobs/* ActiveJob classes
-│   ├── notifiers.md              # app/notifiers/* Noticed event classes + delivery methods
-│   └── stimulus-controllers.md   # app/javascript/controllers/* — catalog + lifecycle patterns
-└── tutorials/                    # Learning-oriented (Diátaxis: tutorials)
-    └── (placeholder)             # guided walkthroughs will live here
-```
+- [HTTP API](reference/api.md): access tokens, article endpoints, response fields, and errors.
+- [Services](reference/services.md): article discovery, rendering, tags, OAuth, and distribution entry points.
+- [Background jobs](reference/background-jobs.md): queues, schedules, retries, and stale transfers.
+- [Notifiers](reference/notifiers.md): event kinds, audiences, and web and Mixin delivery.
+- [Design system](reference/design-system.md): tokens, view primitives, and lint rules.
+- [Stimulus controllers](reference/stimulus-controllers.md): controller registration, bundle boundaries, and lifecycle.
+- [Mixin API rate gate](reference/mixin-api-gate.md): credential scopes, backoff, and caller behavior.
 
-## Conventions
+## Explanation
 
-- **Markdown only.** Pages use GitHub-flavored Markdown; no MDX or proprietary extensions.
-- **Code samples must run.** Every snippet is checked against the codebase under `app/`, `config/`, or `bin/` before it is merged.
-- **Progressive disclosure.** Each page opens with the 30-second summary, then drills into details.
-- **Plain English, active voice.** Prefer the second person ("you can…") and the present tense.
+- [Architecture](explanation/architecture.md): routes, app surfaces, and shared infrastructure.
+- [Content storage](explanation/content-storage.md): ActionText, legacy Markdown, snapshots, and media.
+- [Value net](explanation/value-net.md): early-reader rewards, payout math, and settlement.
 
-## Cross-references
+Pages follow the Diátaxis types by folder: `how-to/` for tasks, `reference/` for lookup, and `explanation/` for background.
 
-The repository's [README](../README.md) is the elevator pitch. The agent-facing context lives in [AGENTS.md](../AGENTS.md) at the repo root. Contributor onboarding is in [CONTRIBUTING.md](../CONTRIBUTING.md).
+## Maintain these docs
 
-## Contributing
+- Update the page that owns a contract in the same change as the code. Link to that page from related pages instead of restating it.
+- Ground descriptions in the linked implementation, configuration, and tests. Prefer links over copied settings, inventories, and snippets, which drift.
+- Keep commands runnable from the repository root. State the environment and prerequisites where they matter, and use placeholders for credentials.
+- Open each page with a short summary, then the detail. Use GitHub-flavored Markdown, plain English, active voice, and the present tense. Address the reader as "you" in how-to steps.
+- Keep repo-wide guidance in [AGENTS.md](../AGENTS.md). Put task-specific detail here, and add new pages to the index above.
 
-Documentation gaps are tracked as issues with the `documentation` label. To add a new page, copy the closest existing example and follow the [style notes above](#conventions). Open a draft pull request for review.
+Documentation gaps are tracked as issues with the `documentation` label. Open a draft pull request for review. Human onboarding lives in [CONTRIBUTING.md](../CONTRIBUTING.md); the [README](../README.md) is the product overview.

@@ -25,9 +25,9 @@ module UiHelper
     render "shared/ui_card", title:, classes:, body_class:, content: capture(&block)
   end
 
-  # ─── specs/011-comprehensive-ui-refactor — design-system primitive helpers ───
+  # ─── Design-system primitive helpers ───
   # Each helper wraps a single shared partial under app/views/shared/_*.html.erb.
-  # See specs/011-comprehensive-ui-refactor/contracts/primitives.md.
+  # See docs/reference/design-system.md.
 
   def render_button(label, variant: :primary, size: :md, icon: nil, href: nil, type: "button", **html_options)
     render "shared/button", label:, variant:, size:, icon:, href:, type:, html_options:

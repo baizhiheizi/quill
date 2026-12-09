@@ -46,7 +46,7 @@ class RevenueBotTest < ActiveSupport::TestCase
     assert_same fake_api, RevenueBot.api
     assert_same fake_api, RevenueBot.api
     assert_equal 1, builds
-    # The gate budgets per scope (specs/007-mixin-api-rate-gate §4): RevenueBot
+    # The gate budgets per scope (docs/reference/mixin-api-gate.md): RevenueBot
     # traffic must be wrapped with its own scope, not QuillBot's.
     assert_equal [ { scope: :revenue_bot, mode: :background } ], wraps
   ensure
