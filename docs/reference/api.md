@@ -92,6 +92,18 @@ The `author` object in article responses and in the session-authenticated [artic
 
 When `avatar` is `null`, render a local initials placeholder using the seed and initials, as [`shared/_avatar`](../../app/views/shared/_avatar.html.erb) does. Bot notifications can use `User#avatar_url` for a fetchable platform-icon fallback. Quill does not request generated avatars from an external service.
 
+## Avatars
+
+Author objects in article responses (`GET /api/articles`, `GET /api/articles/:uuid`, and the article-references picker) expose avatar state explicitly:
+
+| Field | Meaning |
+|-------|---------|
+| `author.avatar` | Image URL (ActiveStorage upload, else the OAuth `avatar_url`), or `null` when the author has no real avatar image |
+| `author.avatar_seed` | The author's `mixin_uuid` — seed for deterministic client-side placeholders |
+| `author.avatar_initials` | Initials computed from the author name (first grapheme of each of the first two words), for placeholder rendering |
+
+There is **no external avatar-generation fallback**: no field ever contains a third-party generated-avatar URL (e.g. multiavatar). Clients render a missing avatar as an initials placeholder derived from `avatar_seed` + `avatar_initials` — the same rule the web UI uses in `app/views/shared/_avatar.html.erb` (initials on a background color deterministically derived from `mixin_uuid`, so the same user always gets the same color). Server contexts that require a fetchable image URL (bot notification icons, share cards) fall back to the platform icon asset instead.
+
 ## Errors
 
 [`API::RenderingHelper`](../../app/controllers/concerns/api/rendering_helper.rb) returns a JSON object with a `message` key. The value is usually a string; failed article validations use the `errors.full_messages` array.
