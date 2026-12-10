@@ -46,8 +46,11 @@ jobs:
           tags: |
             ghcr.io/baizhiheizi/quill:latest
             ghcr.io/baizhiheizi/quill:${{ steps.tag.outputs.tag }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # No GHA layer cache: mode=max exported every intermediate layer
+          # (~1 GB upload, similar download next release) and the blob
+          # entries pile up against the repo cache quota. Releases build
+          # cold and push only the new layers to GHCR (same call ohmyxin's
+          # release already made).
 
       - uses: webfactory/ssh-agent@v0.10.0
         with:
@@ -57,7 +60,22 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version-file: .ruby-version
-          bundler-cache: true
+          bundler-cache: false
+
+      # This job only drives kamal; the application bundle is never loaded
+      # here. `bundler-cache: true` installed the whole dependency tree and
+      # wrote a fresh Actions cache entry per Gemfile.lock revision. A
+      # standalone pinned gem needs no cache and no lockfile resolution
+      # (same pattern as ohmyxin's release).
+      - name: Install kamal
+        run: |
+          kamal_version="$(sed -n 's/^    kamal (\(.*\))$/\1/p' Gemfile.lock | head -1)"
+          test -n "$kamal_version" || {
+            echo "::error::could not read the kamal version from Gemfile.lock"
+            exit 1
+          }
+          gem install --no-document "kamal:${kamal_version}"
+          kamal version
 
       - name: Deploy command
         env:
@@ -70,7 +88,7 @@ jobs:
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
         run: |
           cp .kamal/secrets.example .kamal/secrets
-          bin/kamal deploy --skip-push
+          kamal deploy --skip-push
 
   release:
     needs: deploy

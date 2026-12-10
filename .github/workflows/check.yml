@@ -66,6 +66,11 @@ jobs:
 
       - name: Setup mise
         uses: jdx/mise-action@v4
+        with:
+          # Toolchains persist in $HOME/.local/share/mise on the native
+          # runner; mise-action's own cache would only re-download them
+          # through GitHub's cache service.
+          cache: false
 
       - name: Install dependencies
         run: |
