@@ -43,7 +43,7 @@ jobs:
     services:
       db:
         image: pgvector/pgvector:pg16
-        ports: ['5432:5432']
+        ports: ['45432:5432']
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         options: >-
@@ -51,9 +51,16 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+    # Native runners share the host network namespace and 5432 belongs to
+    # the dev postgres on x1; use a repo-unique host port + PGPORT, and
+    # serialize same-port jobs across runs.
+    concurrency:
+      group: svc-db-45432
+      cancel-in-progress: false
     env:
       CI: true
       RAILS_ENV: test
+      PGPORT: "45432"
     steps:
       - uses: actions/checkout@v6
 
@@ -76,6 +83,7 @@ jobs:
           # `Tests: System` instead of failing every run on the environment.
           # CHROME_REQUIRED=1 flips that back to fatal.
           install_from_deb() {
+            sudo -n true 2>/dev/null || return 1
             for attempt in 1 2 3 4 5; do
               if wget --tries=3 --timeout=30 -O /tmp/chrome.deb \
                    https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb &&
@@ -93,30 +101,54 @@ jobs:
             local version
             version="$(wget -qO- https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE || true)"
             [ -n "$version" ] || return 1
-            sudo apt-get -yyq install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
-              libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
-              libxrandr2 libgbm1 libasound2t64
+            if sudo -n true 2>/dev/null; then
+              sudo apt-get -yyq install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
+                libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+                libxrandr2 libgbm1 libasound2t64
+            fi
             wget --tries=3 --timeout=60 -O /tmp/cft.zip \
-              "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-linux64.zip" &&
+              "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-linux64.zip"
+            if sudo -n true 2>/dev/null; then
               sudo unzip -q /tmp/cft.zip -d /opt/chrome-for-testing &&
-              sudo ln -sf /opt/chrome-for-testing/chrome-linux64/chrome /usr/local/bin/google-chrome-stable
+                sudo ln -sf /opt/chrome-for-testing/chrome-linux64/chrome /usr/local/bin/google-chrome-stable
+            else
+              # Single-user native host without passwordless sudo: install
+              # user-locally and put it on PATH for this and later steps.
+              mkdir -p "$HOME/.local/share/chrome-for-testing" "$HOME/.local/bin" &&
+                unzip -q /tmp/cft.zip -d "$HOME/.local/share/chrome-for-testing" &&
+                ln -sf "$HOME/.local/share/chrome-for-testing/chrome-linux64/chrome" "$HOME/.local/bin/google-chrome-stable" &&
+                export PATH="$HOME/.local/bin:$PATH" &&
+                echo "$HOME/.local/bin" >> "${GITHUB_PATH:-/dev/null}"
+            fi
           }
 
           install_matching_chromedriver() {
             # Selenium Manager prefers a chromedriver found in PATH; a stale
             # host one (e.g. /usr/bin/chromedriver) cannot launch a newer
             # Chrome and every session dies with "Chrome instance exited".
-            # Put a version-matched chromedriver on /usr/local/bin, which
-            # shadows /usr/bin.
-            local browser_version major driver_version
+            # A version-matched driver already on PATH (the usual case on
+            # the native x1 host, where Chrome ships its matching driver)
+            # needs nothing; otherwise install one into /usr/local/bin
+            # (sudo) or ~/.local/bin (no passwordless sudo).
+            local browser_version major driver_version path_major
             browser_version="$(google-chrome-stable --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1)" || return 1
             major="${browser_version%%.*}"
+            path_major="$(chromedriver --version 2>/dev/null | grep -oE '[0-9]+' | head -1)"
+            [ "$path_major" = "$major" ] && return 0
             driver_version="$(wget -qO- "https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_${major}" || true)"
             [ -n "$driver_version" ] || return 0
             wget --tries=3 --timeout=60 -O /tmp/chromedriver.zip \
-              "https://storage.googleapis.com/chrome-for-testing-public/${driver_version}/linux64/chromedriver-linux64.zip" &&
+              "https://storage.googleapis.com/chrome-for-testing-public/${driver_version}/linux64/chromedriver-linux64.zip" || return 1
+            if sudo -n true 2>/dev/null; then
               sudo unzip -qo /tmp/chromedriver.zip -d /opt/chrome-for-testing &&
-              sudo ln -sf /opt/chrome-for-testing/chromedriver-linux64/chromedriver /usr/local/bin/chromedriver
+                sudo ln -sf /opt/chrome-for-testing/chromedriver-linux64/chromedriver /usr/local/bin/chromedriver
+            else
+              mkdir -p "$HOME/.local/share/chrome-for-testing" "$HOME/.local/bin" &&
+                unzip -qo /tmp/chromedriver.zip -d "$HOME/.local/share/chrome-for-testing" &&
+                ln -sf "$HOME/.local/share/chrome-for-testing/chromedriver-linux64/chromedriver" "$HOME/.local/bin/chromedriver" &&
+                export PATH="$HOME/.local/bin:$PATH" &&
+                echo "$HOME/.local/bin" >> "${GITHUB_PATH:-/dev/null}"
+            fi
           }
 
           if command -v google-chrome-stable &>/dev/null; then
