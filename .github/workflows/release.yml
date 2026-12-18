@@ -2,112 +2,27 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_ci_gate:
+        description: Bypass the green Check CI verification for GITHUB_SHA (emergency use only)
+        type: boolean
+        required: false
+        default: false
 
 permissions:
+  actions: read
   contents: write
   packages: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-
-    env:
-      DOCKER_BUILDKIT: 1
-      RAILS_ENV: production
-      RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Docker Buildx
-        id: buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: baizhiheizi
-          password: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
-
-      - name: Set Tag
-        id: tag
-        run: echo "tag=$(git rev-parse "$GITHUB_SHA")" >> $GITHUB_OUTPUT
-
-      - name: Build image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile
-          builder: ${{ steps.buildx.outputs.name }}
-          push: true
-          labels: service=quill
-          tags: |
-            ghcr.io/baizhiheizi/quill:latest
-            ghcr.io/baizhiheizi/quill:${{ steps.tag.outputs.tag }}
-          # No GHA layer cache: mode=max exported every intermediate layer
-          # (~1 GB upload, similar download next release) and the blob
-          # entries pile up against the repo cache quota. Releases build
-          # cold and push only the new layers to GHCR (same call ohmyxin's
-          # release already made).
-
-      - uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version-file: .ruby-version
-          bundler-cache: false
-
-      # This job only drives kamal; the application bundle is never loaded
-      # here. `bundler-cache: true` installed the whole dependency tree and
-      # wrote a fresh Actions cache entry per Gemfile.lock revision. A
-      # standalone pinned gem needs no cache and no lockfile resolution
-      # (same pattern as ohmyxin's release).
-      - name: Install kamal
-        run: |
-          kamal_version="$(sed -n 's/^    kamal (\(.*\))$/\1/p' Gemfile.lock | head -1)"
-          test -n "$kamal_version" || {
-            echo "::error::could not read the kamal version from Gemfile.lock"
-            exit 1
-          }
-          gem install --no-document "kamal:${kamal_version}"
-          kamal version
-
-      - name: Deploy command
-        env:
-          RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-          KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
-          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-        run: |
-          cp .kamal/secrets.example .kamal/secrets
-          kamal deploy --skip-push
-
   release:
-    needs: deploy
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Compute release tag
-        id: meta
-        run: |
-          short=$(git rev-parse --short HEAD)
-          echo "tag=release-$(date -u +%Y-%m-%d)-${short}-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
-
-      - name: Create GitHub Release
-        uses: ncipollo/release-action@v1
-        with:
-          tag: ${{ steps.meta.outputs.tag }}
-          commit: ${{ github.sha }}
-          name: ${{ steps.meta.outputs.tag }}
-          generateReleaseNotes: true
-          token: ${{ secrets.GITHUB_TOKEN }}
+    uses: baizhiheizi/.github/.github/workflows/rails-kamal-release.yml@main
+    with:
+      service-name: quill
+      ci-workflow-name: Check
+      skip-ci-gate: ${{ inputs.skip_ci_gate || false }}
+    secrets: inherit
