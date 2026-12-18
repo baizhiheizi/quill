@@ -101,13 +101,13 @@ bin/dev
 
 If everything goes well. It'll boot up.
 
-Check it at `http://localhost:3000`
+Check it at `http://localhost:3020`
 
 ## Others
 
 ### admin dashboard
 
-The url is `http://localhost:3000/admin`. You may create an admin account in console.
+The url is `http://localhost:3020/admin`. You may create an admin account in console.
 
 ```bash
 bin/rails c
