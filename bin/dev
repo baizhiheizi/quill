@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+export PORT="${PORT:-3020}"
+
 if overmind version &> /dev/null; then
   exec overmind start -f Procfile.dev "$@"
 elif foreman version &> /dev/null; then

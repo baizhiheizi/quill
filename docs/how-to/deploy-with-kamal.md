@@ -10,7 +10,7 @@ From GitHub Actions, select **Release → Run workflow**, or run:
 gh workflow run Release --ref main
 ```
 
-The workflow builds and pushes `ghcr.io/baizhiheizi/quill` tagged with the commit SHA and `latest`. `bin/kamal deploy --skip-push` pulls the image for the checked-out commit. A successful deploy triggers the GitHub release job. Watch the run in Actions and verify that <https://quill.im/up> returns `200`.
+The workflow first requires a green `Check` CI run for the target commit SHA (refusing untested, failed, or in-progress commits). Pass `skip_ci_gate=true` (`-f skip_ci_gate=true`) only for emergencies or commits outside `check.yml`'s path filter (such as docs-only changes that do not trigger `Check`). It then builds and pushes `ghcr.io/baizhiheizi/quill` tagged with the commit SHA and `latest`, runs `kamal deploy --skip-push`, and creates a GitHub release on success. Watch the run in Actions and verify that <https://quill.im/up> returns `200`.
 
 ## Topology and persistence
 

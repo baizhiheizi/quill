@@ -1,5 +1,5 @@
 # Procfile for development using HMR
 
-web: bundle exec rails s -p 3000 -b 0.0.0.0
+web: bundle exec rails s -p ${PORT:-3020} -b 0.0.0.0
 mixin_blaze: bundle exec bin/mixin_blaze
 job: bin/jobs

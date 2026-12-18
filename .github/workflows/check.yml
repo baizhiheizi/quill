@@ -27,50 +27,59 @@ on:
       - esbuild.config.js
       - Procfile.dev
       - Procfile.dev-hmr
+      - Dockerfile
+      - .kamal/**
       - .github/workflows/check.yml
+      - .github/workflows/release.yml
   pull_request:
     branches:
       - main
     paths: *check_paths
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Workspace-sibling bundle path survives actions/checkout clean on native
+  # runners so gems persist on local NVMe without actions/cache WAN round trips.
+  BUNDLE_PATH: ../quill-bundle-cache
 
 jobs:
   Check:
-    runs-on: [self-hosted, linux]
-    services:
-      db:
-        image: pgvector/pgvector:pg16
-        ports: ['45432:5432']
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    # Native runners share the host network namespace and 5432 belongs to
-    # the dev postgres on x1; use a repo-unique host port + PGPORT, and
-    # serialize same-port jobs across runs.
-    concurrency:
-      group: svc-db-45432
-      cancel-in-progress: false
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, ci]
+    timeout-minutes: 45
     env:
       CI: true
       RAILS_ENV: test
-      PGPORT: "45432"
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start ephemeral Postgres
+        uses: baizhiheizi/.github/actions/ci-services@ef42f197d0f717355dd4666a0fa34c9aa70f32f7 # main
+        with:
+          container-prefix: quill-${{ github.run_id }}-${{ github.run_attempt }}-check
+          redis: 'false'
 
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           # Toolchains persist in $HOME/.local/share/mise on the native
           # runner; mise-action's own cache would only re-download them
           # through GitHub's cache service.
           cache: false
+
+      - name: Pin host-local dependency caches
+        run: |
+          echo "BUN_INSTALL_CACHE_DIR=$HOME/.cache/quill-bun" >> "$GITHUB_ENV"
+          echo "RUBOCOP_CACHE_ROOT=$HOME/.cache/quill-rubocop" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: |
@@ -79,15 +88,16 @@ jobs:
 
       - name: Install Chrome for system tests
         run: |
-          # Chrome for the Capybara/Selenium system suite. The self-hosted
-          # runner's egress is flaky (on 2026-09-04 the dl.google.com download
-          # failed five runs in a row), so: skip when the host already has a
-          # browser, retry the .deb download with backoff, fall back to
-          # Chrome-for-Testing, and print diagnostics when the result cannot
-          # launch — config/ci.rb smoke-tests the browser and skips
-          # `Tests: System` instead of failing every run on the environment.
+          # Chrome for the Capybara/Selenium system suite. Check user-local
+          # cached installs first and skip Debian .deb downloads on non-apt
+          # hosts (such as Arch-based x1). config/ci.rb smoke-tests the browser
+          # and skips `Tests: System` if egress prevents installation;
           # CHROME_REQUIRED=1 flips that back to fatal.
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "$HOME/.local/bin" >> "${GITHUB_PATH:-/dev/null}"
+
           install_from_deb() {
+            command -v apt-get >/dev/null 2>&1 || return 1
             sudo -n true 2>/dev/null || return 1
             for attempt in 1 2 3 4 5; do
               if wget --tries=3 --timeout=30 -O /tmp/chrome.deb \
@@ -102,39 +112,27 @@ jobs:
           }
 
           install_from_cft() {
-            # Chrome-for-Testing lives on a different Google host.
             local version
             version="$(wget -qO- https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE || true)"
             [ -n "$version" ] || return 1
-            if sudo -n true 2>/dev/null; then
+            if command -v apt-get >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
               sudo apt-get -yyq install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
                 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
                 libxrandr2 libgbm1 libasound2t64
             fi
             wget --tries=3 --timeout=60 -O /tmp/cft.zip \
-              "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-linux64.zip"
-            if sudo -n true 2>/dev/null; then
-              sudo unzip -q /tmp/cft.zip -d /opt/chrome-for-testing &&
+              "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-linux64.zip" || return 1
+            if command -v apt-get >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+              sudo unzip -qo /tmp/cft.zip -d /opt/chrome-for-testing &&
                 sudo ln -sf /opt/chrome-for-testing/chrome-linux64/chrome /usr/local/bin/google-chrome-stable
             else
-              # Single-user native host without passwordless sudo: install
-              # user-locally and put it on PATH for this and later steps.
               mkdir -p "$HOME/.local/share/chrome-for-testing" "$HOME/.local/bin" &&
-                unzip -q /tmp/cft.zip -d "$HOME/.local/share/chrome-for-testing" &&
-                ln -sf "$HOME/.local/share/chrome-for-testing/chrome-linux64/chrome" "$HOME/.local/bin/google-chrome-stable" &&
-                export PATH="$HOME/.local/bin:$PATH" &&
-                echo "$HOME/.local/bin" >> "${GITHUB_PATH:-/dev/null}"
+                unzip -qo /tmp/cft.zip -d "$HOME/.local/share/chrome-for-testing" &&
+                ln -sf "$HOME/.local/share/chrome-for-testing/chrome-linux64/chrome" "$HOME/.local/bin/google-chrome-stable"
             fi
           }
 
           install_matching_chromedriver() {
-            # Selenium Manager prefers a chromedriver found in PATH; a stale
-            # host one (e.g. /usr/bin/chromedriver) cannot launch a newer
-            # Chrome and every session dies with "Chrome instance exited".
-            # A version-matched driver already on PATH (the usual case on
-            # the native x1 host, where Chrome ships its matching driver)
-            # needs nothing; otherwise install one into /usr/local/bin
-            # (sudo) or ~/.local/bin (no passwordless sudo).
             local browser_version major driver_version path_major
             browser_version="$(google-chrome-stable --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1)" || return 1
             major="${browser_version%%.*}"
@@ -144,15 +142,13 @@ jobs:
             [ -n "$driver_version" ] || return 0
             wget --tries=3 --timeout=60 -O /tmp/chromedriver.zip \
               "https://storage.googleapis.com/chrome-for-testing-public/${driver_version}/linux64/chromedriver-linux64.zip" || return 1
-            if sudo -n true 2>/dev/null; then
+            if command -v apt-get >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
               sudo unzip -qo /tmp/chromedriver.zip -d /opt/chrome-for-testing &&
                 sudo ln -sf /opt/chrome-for-testing/chromedriver-linux64/chromedriver /usr/local/bin/chromedriver
             else
               mkdir -p "$HOME/.local/share/chrome-for-testing" "$HOME/.local/bin" &&
                 unzip -qo /tmp/chromedriver.zip -d "$HOME/.local/share/chrome-for-testing" &&
-                ln -sf "$HOME/.local/share/chrome-for-testing/chromedriver-linux64/chromedriver" "$HOME/.local/bin/chromedriver" &&
-                export PATH="$HOME/.local/bin:$PATH" &&
-                echo "$HOME/.local/bin" >> "${GITHUB_PATH:-/dev/null}"
+                ln -sf "$HOME/.local/share/chrome-for-testing/chromedriver-linux64/chromedriver" "$HOME/.local/bin/chromedriver"
             fi
           }
 
@@ -167,8 +163,6 @@ jobs:
 
           install_matching_chromedriver || echo "::warning::No version-matched chromedriver could be installed; relying on whatever chromedriver is in PATH."
 
-          # Launch diagnostics: config/ci.rb skips the system suite when the
-          # browser cannot start, so surface WHY here (missing libs, sandbox).
           if ! google-chrome-stable --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --dump-dom about:blank >/tmp/chrome-smoke.log 2>&1; then
             {
               echo "::warning::Chrome smoke test failed; Tests: System will be skipped. Diagnostics:"
@@ -191,3 +185,7 @@ jobs:
         # DesignSystem::Lint::ALLOWLIST as rule-scoped entries, each citing the
         # reason it still exists. DS010 is informational and does not block.
         run: bin/lint-design-system
+
+      - name: Stop service containers
+        if: always()
+        run: docker rm -f -v "${CI_PG_CONTAINER:-x}" "${CI_REDIS_CONTAINER:-x}" 2>/dev/null || true
