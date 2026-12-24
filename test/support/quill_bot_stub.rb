@@ -28,14 +28,32 @@ module QuillBotStub
     def safe_pay_url(**_options)
       "https://example.com/pay"
     end
+
+    def safe_outputs(**kwargs)
+      {
+        "data" => [
+          {
+            "output_id" => "fake-utxo-1",
+            "asset_id" => kwargs[:asset] || kwargs[:asset_id],
+            "amount" => "1000000",
+            "state" => "unspent",
+            "sequence" => 1
+          }
+        ]
+      }
+    end
   end
 
   def with_quill_bot_stub(client_id: FAKE_CLIENT_ID)
     api = FakeApi.new(client_id: client_id)
+    signing_api = FakeApi.new(client_id: client_id)
     original_api = QuillBot.method(:api)
+    original_signing_api = QuillBot.method(:signing_api)
     QuillBot.define_singleton_method(:api) { api }
+    QuillBot.define_singleton_method(:signing_api) { signing_api }
     yield
   ensure
     QuillBot.define_singleton_method(:api, original_api)
+    QuillBot.define_singleton_method(:signing_api, original_signing_api)
   end
 end

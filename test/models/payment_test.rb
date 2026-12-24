@@ -291,4 +291,24 @@ class PaymentTest < ActiveSupport::TestCase
 
     assert_equal 1, queries.count { |q| q.include?('FROM "articles"') }
   end
+
+  test "setup_attributes preserves exact 8-decimal amounts without float conversion" do
+    %w[0.00000001 0.12345678 1.00000009].each do |amount_str|
+      payment = Payment.new(
+        raw: {
+          "amount" => amount_str,
+          "asset_id" => @article.asset_id,
+          "memo" => "invalid",
+          "opponent_id" => @payer.mixin_uuid,
+          "snapshot_id" => SecureRandom.uuid,
+          "trace_id" => SecureRandom.uuid
+        }
+      )
+      payment.valid?
+
+      assert_instance_of BigDecimal, payment.amount
+      assert_equal BigDecimal(amount_str), payment.amount
+      assert_equal amount_str, payment.amount.to_s("F")
+    end
+  end
 end

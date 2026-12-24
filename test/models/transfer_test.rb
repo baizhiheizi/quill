@@ -300,7 +300,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         { "data" => { "snapshot_id" => "snap-batch", "transaction_hash" => "hash-batch" } }
       end
 
@@ -403,7 +403,7 @@ class TransferTest < ActiveSupport::TestCase
       assert_equal "delivering", bonus.state
 
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         { "data" => { "snapshot_id" => "snap-bonus-1", "transaction_hash" => "hash-bonus-1" } }
       end
 
@@ -420,7 +420,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         { "data" => { "snapshot_id" => "snap-safe-1", "transaction_hash" => "hash-safe-1" } }
       end
 
@@ -439,7 +439,7 @@ class TransferTest < ActiveSupport::TestCase
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| { "data" => existing_snapshot } }
       create_called = false
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |_|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |_|
         create_called = true
         { "data" => {} }
       end
@@ -478,7 +478,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         raise MixinBot::RateLimitError.new(
           code: 429,
           description: "Too Many Requests",
@@ -497,7 +497,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         raise MixinBot::UserNotFoundError, "user not found"
       end
 
@@ -515,7 +515,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         raise MixinBot::InsufficientBalanceError, "insufficient balance"
       end
 
@@ -543,7 +543,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         { "data" => { "snapshot_id" => "snap-batch", "transaction_hash" => "hash-batch" } }
       end
 
@@ -558,7 +558,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         raise MixinBot::RateLimitError.new(
           code: 429,
           description: "Too Many Requests",
@@ -597,7 +597,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
         { "data" => { "snapshot_id" => "snap", "transaction_hash" => "hash" } }
       end
 
@@ -621,7 +621,7 @@ class TransferTest < ActiveSupport::TestCase
 
     with_quill_bot_stub do
       QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
-      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**kwargs|
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**kwargs|
         processed_ids << kwargs[:request_id]
         { "data" => { "snapshot_id" => "snap", "transaction_hash" => "hash" } }
       end
@@ -651,6 +651,55 @@ class TransferTest < ActiveSupport::TestCase
     assert_includes Transfer.singleton_methods(false), :stale
 
     refute_includes Transfer.singleton_methods(false), :only_user_revenue
+  end
+
+  test "process_safe_transfer! uses signing_api, skips inscription UTXOs, and formats fixed-point amount" do
+    transfer = create_transfer!(trace_id: SecureRandom.uuid, amount: Transfer::MINIMUM_AMOUNT)
+    captured = nil
+
+    with_quill_bot_stub do
+      QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
+      QuillBot.api.define_singleton_method(:safe_outputs) do |**_kwargs|
+        {
+          "data" => [
+            { "output_id" => "insc-1", "asset_id" => transfer.asset_id, "amount" => "1", "inscription_hash" => "abc123", "sequence" => 1 },
+            { "output_id" => "fung-1", "asset_id" => transfer.asset_id, "amount" => "0.01", "sequence" => 2 }
+          ]
+        }
+      end
+      QuillBot.api.define_singleton_method(:create_safe_transfer) do |**_kwargs|
+        raise "must not sign via session-only QuillBot.api"
+      end
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**kwargs|
+        captured = kwargs
+        { "data" => { "snapshot_id" => "snap-custody", "transaction_hash" => "hash-custody" } }
+      end
+
+      transfer.process_safe_transfer!
+    end
+
+    assert_equal "0.00000001", captured[:amount]
+    assert_equal [ "fung-1" ], captured[:utxos].map { |u| u["output_id"] }
+    assert transfer.reload.processed?
+  end
+
+  test "process_with_rescue! leaves transfer unprocessed when only inscription UTXOs are available" do
+    transfer = create_transfer!(trace_id: SecureRandom.uuid, amount: 0.01)
+
+    with_quill_bot_stub do
+      QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
+      QuillBot.api.define_singleton_method(:safe_outputs) do |**_kwargs|
+        {
+          "data" => [
+            { "output_id" => "insc-only", "asset_id" => transfer.asset_id, "amount" => "10", "inscription_hash" => "deadbeef", "sequence" => 1 }
+          ]
+        }
+      end
+
+      assert_nothing_raised { transfer.process_with_rescue! }
+    end
+
+    assert_nil transfer.reload.processed_at
   end
 
   private

@@ -8,7 +8,7 @@ class CollectionsController < ApplicationController
     if @collection.blank?
       render_not_found_page
     else
-      impressionist @collection
+      record_impression @collection
 
       @page_title = "#{@collection.name} - #{@collection.author.name}"
       @page_description = @collection.description
@@ -20,6 +20,6 @@ class CollectionsController < ApplicationController
     @collection = Collection.listed.find_by uuid: params[:collection_uuid]
     return render_not_found_page if @collection.blank?
 
-    impressionist @collection, "share"
+    record_impression @collection, "share"
   end
 end

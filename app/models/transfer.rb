@@ -41,7 +41,7 @@
 class Transfer < ApplicationRecord
   include Notifiable
 
-  MINIMUM_AMOUNT = 0.000_000_01
+  MINIMUM_AMOUNT = BigDecimal("0.00000001")
   PENDING_BATCH_LIMIT = 20
 
   belongs_to :source, polymorphic: true, optional: true
@@ -180,10 +180,18 @@ class Transfer < ApplicationRecord
     check!
     return if processed?
 
-    r = QuillBot.api.create_safe_transfer(
+    amount = safe_receiver[:amount].to_d
+    utxos = MixinSafe::UtxoSelector.call(
+      api: QuillBot.api,
+      asset_id:,
+      amount:
+    )
+
+    r = QuillBot.signing_api.create_safe_transfer(
+      utxos:,
       members: safe_receiver[:members],
       threshold: safe_receiver[:threshold],
-      amount: safe_receiver[:amount],
+      amount: amount.to_s("F"),
       asset_id:,
       request_id: trace_id,
       memo:

@@ -306,7 +306,7 @@ class Payment < ApplicationRecord
 
   def setup_attributes
     assign_attributes(
-      amount: raw["amount"].to_f,
+      amount: parse_decimal(raw["amount"]),
       memo: raw["memo"] || raw["data"],
       asset_id: raw["asset_id"] || raw["asset"]["asset_id"],
       opponent_id: raw["opponent_id"],
@@ -327,5 +327,11 @@ class Payment < ApplicationRecord
       else
         User.find_by mixin_uuid: opponent_id
       end
+  end
+
+  def parse_decimal(value)
+    return nil if value.blank?
+
+    value.to_d
   end
 end

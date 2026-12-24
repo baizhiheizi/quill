@@ -56,6 +56,20 @@ class ApplicationController < ActionController::Base
     request&.user_agent&.match?(/Mixin|Links/)
   end
 
+  def bot_request?
+    request.head? || request.user_agent.blank? || Browser.new(request.user_agent).bot?
+  end
+
+  def record_impression(impressionable, message = nil)
+    return if bot_request?
+
+    if message.nil?
+      impressionist impressionable
+    else
+      impressionist impressionable, message
+    end
+  end
+
   def current_locale
     @current_locale ||= session[:current_locale].presence || current_user&.locale.presence || browser_locale.presence || I18n.default_locale
   end

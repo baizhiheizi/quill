@@ -53,3 +53,21 @@ pusd:
   raw:
     name: Mixin USD
     icon_url: https://example.com/pusd.png
+
+usdt:
+  asset_id: 4d8c508b-91c5-375b-92b0-ee702ed2dac5
+  symbol: USDT
+  price_btc: 0.00002
+  price_usd: 1.0
+  raw:
+    name: Tether USD
+    icon_url: https://example.com/usdt.png
+
+usdc:
+  asset_id: 9b180ab6-6abe-3dc0-a13f-04169eb34bfa
+  symbol: USDC
+  price_btc: 0.00002
+  price_usd: 1.0
+  raw:
+    name: USD Coin
+    icon_url: https://example.com/usdc.png

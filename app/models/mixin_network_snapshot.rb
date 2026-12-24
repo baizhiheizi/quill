@@ -28,12 +28,20 @@
 #
 
 class MixinNetworkSnapshot < ApplicationRecord
+  # Raised when `/safe/snapshots` returns HTTP 200/202 without a valid `data`
+  # Array (or with an error envelope). Deliberately NOT a `MixinBot::TransientError`
+  # because `RateLimitedClient` already called `Gate.release_success`, which
+  # resets the shared gate's `:backoff_attempt` to 0; using local backoff in
+  # `handle_poll_error` ensures retry delays escalate properly.
+  class InvalidPollResponseError < StandardError; end
+
   # Catch-up pacing: at least one gate interval between full-page polls.
   POLLING_INTERVAL = 0.5
   # Idle pacing when caught up (partial page).
   POLLING_IDLE_INTERVAL = 5.0
   POLLING_LIMIT = 500
   POLL_RETRYABLE_ERRORS = [
+    InvalidPollResponseError,
     MixinBot::RateLimitError,
     MixinBot::ResponseError,
     MixinBot::HttpError,
@@ -66,44 +74,9 @@ class MixinNetworkSnapshot < ApplicationRecord
     @__retry = 0
 
     loop do
-      wait_for_gate_backoff!
+      page_length = poll_once
 
-      offset = last_polled_at
-
-      r = QuillBot.api.safe_snapshots(offset:, limit: POLLING_LIMIT, order: "ASC", app: QuillBot.api.client_id)
-      p "polled #{r['data'].length} mixin SAFE snapshots, since #{offset}"
-
-      r["data"].each do |snapshot|
-        next if snapshot["user_id"].blank?
-
-        # Mixin hands the memo back hex-encoded; unpacking it here restores the
-        # memo as we wrote it (a base64 string), which `Mixin::Memo.decode`
-        # reads back on the instances.
-        data =
-          begin
-            [ snapshot["memo"] ].pack("H*")
-          rescue StandardError => e
-            logger.error e.inspect
-            nil
-          end
-
-        create_with(
-          asset_id: snapshot["asset_id"],
-          amount: snapshot["amount"],
-          data:,
-          transferred_at: snapshot["created_at"],
-          user_id: snapshot["user_id"],
-          opponent_id: snapshot["opponent_id"],
-          snapshot_id: snapshot["snapshot_id"],
-          trace_id: snapshot["request_id"]
-        ).find_or_create_by!(
-          snapshot_id: snapshot["snapshot_id"]
-        )
-      end
-
-      Rails.cache.write "last_polled_at", r["data"].last["created_at"] if r["data"].length.positive?
-
-      sleep poll_sleep_duration(r["data"].length)
+      sleep poll_sleep_duration(page_length)
 
       @__retry = 0
     rescue *POLL_RETRYABLE_ERRORS => e
@@ -118,6 +91,92 @@ class MixinNetworkSnapshot < ApplicationRecord
       handle_poll_error(e, notify: true)
       retry
     end
+  end
+
+  def self.poll_once
+    wait_for_gate_backoff!
+
+    offset = last_polled_at
+
+    r = QuillBot.api.safe_snapshots(offset:, limit: POLLING_LIMIT, order: "ASC", app_id: QuillBot.api.client_id)
+    unless r.respond_to?(:[]) && r["error"].blank? && r["data"].is_a?(Array)
+      logger.warn "MixinNetworkSnapshot.poll received invalid response for offset=#{offset}: #{r.inspect}"
+      raise InvalidPollResponseError, r.inspect
+    end
+
+    snapshots = r["data"]
+    p "polled #{snapshots.length} mixin SAFE snapshots, since #{offset}"
+
+    snapshots.each do |snapshot|
+      next if snapshot["user_id"].blank? || snapshot["snapshot_id"].blank?
+
+      # Mixin hands the memo back hex-encoded; unpacking it here restores the
+      # memo as we wrote it (a base64 string), which `Mixin::Memo.decode`
+      # reads back on the instances.
+      data =
+        begin
+          [ snapshot["memo"] ].pack("H*")
+        rescue StandardError => e
+          logger.error e.inspect
+          nil
+        end
+
+      begin
+        create_with(
+          asset_id: snapshot["asset_id"],
+          amount: snapshot["amount"],
+          data:,
+          transferred_at: snapshot["created_at"],
+          user_id: snapshot["user_id"],
+          opponent_id: snapshot["opponent_id"],
+          snapshot_id: snapshot["snapshot_id"],
+          trace_id: snapshot["request_id"]
+        ).find_or_create_by!(
+          snapshot_id: snapshot["snapshot_id"]
+        )
+      rescue ActiveRecord::RecordNotUnique
+        next
+      end
+    end
+
+    next_cursor = next_poll_cursor(offset, snapshots)
+    Rails.cache.write("last_polled_at", next_cursor) if next_cursor.present?
+
+    snapshots.length
+  end
+
+  def self.next_poll_cursor(offset, snapshots)
+    return nil if snapshots.empty?
+
+    offset_time = parse_snapshot_time(offset)
+    timestamps = snapshots.filter_map { |s| parse_snapshot_time(s["created_at"]) }
+    return nil if timestamps.empty? || timestamps.length != snapshots.length
+
+    monotonic = timestamps.each_cons(2).all? { |a, b| a <= b }
+    if !monotonic || (offset_time.present? && timestamps.first < offset_time)
+      logger.warn "MixinNetworkSnapshot.poll ignoring non-monotonic snapshot page (offset=#{offset}, first=#{snapshots.first['created_at']}, last=#{snapshots.last['created_at']})"
+      return nil
+    end
+
+    last_created_at = snapshots.last["created_at"]
+    last_time = timestamps.last
+
+    if snapshots.length < POLLING_LIMIT
+      (last_time + Rational(1, 1_000_000_000)).utc.rfc3339(9)
+    elsif offset_time.nil? || last_time > offset_time
+      last_created_at
+    else
+      logger.warn "MixinNetworkSnapshot.poll full page shares identical timestamp #{last_created_at}; cursor not advanced"
+      nil
+    end
+  end
+
+  def self.parse_snapshot_time(value)
+    return nil if value.blank?
+
+    Time.rfc3339(value.to_s).utc
+  rescue ArgumentError
+    nil
   end
 
   def self.wait_for_gate_backoff!
@@ -154,7 +213,7 @@ class MixinNetworkSnapshot < ApplicationRecord
 
   def self.last_polled_at
     Rails.cache.fetch("last_polled_at", expires_in: 5.minutes, race_condition_ttl: 10.seconds) do
-      MixinNetworkSnapshot.order(transferred_at: :desc).first&.transferred_at&.utc&.rfc3339 || Time.current.utc.rfc3339
+      MixinNetworkSnapshot.order(transferred_at: :desc).first&.transferred_at&.utc&.rfc3339(9) || Time.current.utc.rfc3339(9)
     end
   end
 

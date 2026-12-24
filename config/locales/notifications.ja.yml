@@ -40,6 +40,7 @@ ja:
         reader_revenue: 読者収入
         payment_refund: 払い戻し
         bonus: ボーナス
+        view_snapshot: スナップショットを見る
     subscribe_user_action_created_notifier:
       notification:
         subscribed: 新しく投稿した記事がフォローされました

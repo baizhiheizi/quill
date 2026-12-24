@@ -7,7 +7,7 @@ default: &default
       threads: <%= ENV.fetch("SOLID_QUEUE_CRITICAL_THREADS", 3).to_i %>
       processes: <%= ENV.fetch("SOLID_QUEUE_CRITICAL_PROCESSES", 1).to_i %>
       polling_interval: 0.1
-    - queues: [default, low]
+    - queues: [default, low, solid_queue_recurring]
       threads: <%= ENV.fetch("SOLID_QUEUE_THREADS", 5).to_i %>
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1).to_i %>
       polling_interval: 0.1
@@ -15,7 +15,7 @@ default: &default
 development:
   <<: *default
   workers:
-    - queues: [critical, default, low]
+    - queues: [critical, default, low, solid_queue_recurring]
       threads: <%= ENV.fetch("SOLID_QUEUE_THREADS", 5).to_i %>
       processes: 1
       polling_interval: 0.1

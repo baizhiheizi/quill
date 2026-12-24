@@ -106,13 +106,14 @@ class CurrencyTest < ActiveSupport::TestCase
     assert_nil @btc.icon_url
   end
 
-  test "set_defaults caches Mixin asset lookups" do
+  test "set_defaults caches Mixin Safe fetch_assets lookups" do
     original_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
     Rails.cache.clear
 
     asset_id = SecureRandom.uuid
     calls = 0
+    received_ids = nil
     payload = {
       "asset_id" => asset_id,
       "symbol" => "TST",
@@ -122,9 +123,10 @@ class CurrencyTest < ActiveSupport::TestCase
     }
 
     with_quill_bot_stub do
-      QuillBot.api.define_singleton_method(:asset) do |_id|
+      QuillBot.api.define_singleton_method(:fetch_assets) do |ids|
         calls += 1
-        { "data" => payload }
+        received_ids = ids
+        { "data" => [ payload ] }
       end
 
       first = Currency.new(asset_id: asset_id)
@@ -133,11 +135,64 @@ class CurrencyTest < ActiveSupport::TestCase
       second.valid?
 
       assert_equal 1, calls
+      assert_equal [ asset_id ], received_ids
       assert_equal "TST", first.symbol
       assert_equal "TST", second.symbol
     end
   ensure
     Rails.cache = original_cache
+  end
+
+  test "sync_prices! refreshes currencies in batches via fetch_assets" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
+    Rails.cache.clear
+
+    usdt = currencies(:usdt)
+    with_quill_bot_stub do
+      QuillBot.api.define_singleton_method(:fetch_assets) do |_ids|
+        {
+          "data" => [
+            {
+              "asset_id" => usdt.asset_id,
+              "symbol" => "USDT",
+              "chain_id" => "43d61dcd-e413-450d-80b8-101d5e903357",
+              "price_usd" => "1.001",
+              "price_btc" => "0.000015"
+            }
+          ]
+        }
+      end
+
+      updated = Currency.sync_prices!(asset_ids: [ usdt.asset_id ])
+      assert_equal 1, updated
+      assert_equal BigDecimal("1.001"), usdt.reload.price_usd
+      assert_equal BigDecimal("0.000015"), usdt.price_btc
+    end
+  ensure
+    Rails.cache = original_cache
+  end
+
+  test "sync_prices! raises MixinBot::TransientError on nil or error envelopes" do
+    usdt = currencies(:usdt)
+
+    with_quill_bot_stub do
+      [ nil, { "error" => { "code" => 500, "description" => "boom" } }, { "data" => nil } ].each do |bad_response|
+        QuillBot.api.define_singleton_method(:fetch_assets) { |_ids| bad_response }
+
+        assert_raises(MixinBot::TransientError) do
+          Currency.sync_prices!(asset_ids: [ usdt.asset_id ])
+        end
+      end
+    end
+  end
+
+  test "usdt and usdc are pricable with expected minimal amounts" do
+    assert_predicate currencies(:usdt), :pricable?
+    assert_predicate currencies(:usdc), :pricable?
+    assert_not currencies(:pusd).pricable?
+    assert_equal BigDecimal("0.5"), currencies(:usdt).minimal_reward_amount
+    assert_equal BigDecimal("0.1"), currencies(:usdc).minimal_price_amount
   end
 
   test "set_defaults degrades to an empty asset when the Mixin client is unavailable" do

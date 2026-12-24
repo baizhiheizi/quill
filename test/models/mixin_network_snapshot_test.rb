@@ -168,4 +168,109 @@ class MixinNetworkSnapshotTest < ActiveSupport::TestCase
     refute_includes MixinNetworkSnapshot.singleton_methods(false), :only_output
     refute_includes MixinNetworkSnapshot.singleton_methods(false), :only_quill
   end
+
+  test "poll_once passes app_id instead of app and advances cursor past partial page" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
+    Rails.cache.clear
+    Rails.cache.write("last_polled_at", "2026-01-01T00:00:00.000000000Z")
+
+    captured_kwargs = nil
+    snapshot_id = SecureRandom.uuid
+    snapshot_time = "2026-01-01T00:00:05.123456789Z"
+
+    with_quill_bot_stub do
+      QuillBot.api.define_singleton_method(:safe_snapshots) do |**kwargs|
+        captured_kwargs = kwargs
+        {
+          "data" => [
+            {
+              "snapshot_id" => snapshot_id,
+              "user_id" => SecureRandom.uuid,
+              "opponent_id" => SecureRandom.uuid,
+              "asset_id" => SecureRandom.uuid,
+              "request_id" => SecureRandom.uuid,
+              "amount" => "0.00000001",
+              "memo" => "",
+              "created_at" => snapshot_time
+            }
+          ]
+        }
+      end
+
+      count = MixinNetworkSnapshot.poll_once
+      assert_equal 1, count
+      assert_equal QuillBot.api.client_id, captured_kwargs[:app_id]
+      assert_not captured_kwargs.key?(:app)
+      assert_equal "2026-01-01T00:00:05.123456790Z", Rails.cache.read("last_polled_at")
+
+      # Re-polling the same boundary row must not duplicate the snapshot.
+      assert_no_difference -> { MixinNetworkSnapshot.count } do
+        MixinNetworkSnapshot.poll_once
+      end
+    end
+  ensure
+    Rails.cache = original_cache
+  end
+
+  test "poll_once raises InvalidPollResponseError on nil or error envelopes" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
+    Rails.cache.clear
+    Rails.cache.write("last_polled_at", "2026-01-01T00:00:00Z")
+
+    with_quill_bot_stub do
+      [ nil, { "error" => { "code" => 500, "description" => "boom" } }, { "data" => nil } ].each do |bad_response|
+        QuillBot.api.define_singleton_method(:safe_snapshots) { |**_kwargs| bad_response }
+
+        assert_raises(MixinNetworkSnapshot::InvalidPollResponseError) { MixinNetworkSnapshot.poll_once }
+      end
+    end
+  ensure
+    Rails.cache = original_cache
+  end
+
+  test "handle_poll_error escalates local retry delay without touching gate backoff for InvalidPollResponseError" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
+    Rails.cache.clear
+    MixinNetworkSnapshot.instance_variable_set(:@__retry, 0)
+
+    slept = []
+    original_sleep = MixinNetworkSnapshot.method(:sleep)
+    MixinNetworkSnapshot.define_singleton_method(:sleep) { |duration| slept << duration }
+
+    error = MixinNetworkSnapshot::InvalidPollResponseError.new("bad envelope")
+    MixinNetworkSnapshot.handle_poll_error(error)
+    MixinNetworkSnapshot.handle_poll_error(error)
+
+    assert_equal [ 5.0, 10.0 ], slept
+    assert_equal 0.0, MixinApi::Gate.backoff_remaining(:quill_bot)
+  ensure
+    MixinNetworkSnapshot.define_singleton_method(:sleep, original_sleep) if original_sleep
+    MixinNetworkSnapshot.instance_variable_set(:@__retry, 0)
+    Rails.cache = original_cache
+  end
+
+  test "next_poll_cursor uses inclusive boundary on full page and guards non-monotonic pages" do
+    limit = MixinNetworkSnapshot::POLLING_LIMIT
+    offset = "2026-01-01T00:00:01.000000000Z"
+
+    full_page = Array.new(limit) do |i|
+      { "created_at" => format("2026-01-01T00:00:%02d.000000000Z", 1 + (i / 10)) }
+    end
+    assert_equal full_page.last["created_at"], MixinNetworkSnapshot.next_poll_cursor(offset, full_page)
+
+    same_ts_page = Array.new(limit) { { "created_at" => offset } }
+    assert_nil MixinNetworkSnapshot.next_poll_cursor(offset, same_ts_page)
+
+    descending_page = [
+      { "created_at" => "2026-01-01T00:00:05.000000000Z" },
+      { "created_at" => "2026-01-01T00:00:04.000000000Z" }
+    ]
+    assert_nil MixinNetworkSnapshot.next_poll_cursor(offset, descending_page)
+
+    stale_page = [ { "created_at" => "2025-12-31T23:59:59.000000000Z" } ]
+    assert_nil MixinNetworkSnapshot.next_poll_cursor(offset, stale_page)
+  end
 end
