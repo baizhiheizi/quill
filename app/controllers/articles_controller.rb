@@ -53,7 +53,7 @@ class ArticlesController < ApplicationController
     preloaded_readers_count
     preloaded_random_readers
 
-    impressionist @article, @article.authorized?(current_user) ? "full" : "partial"
+    record_impression @article, @article.authorized?(current_user) ? "full" : "partial"
   end
 
   def new
@@ -151,7 +151,7 @@ class ArticlesController < ApplicationController
   def share
     @article = Article.published.find_by uuid: params[:article_uuid]
     if @article.present?
-      impressionist @article, "share"
+      record_impression @article, "share"
     else
       render_not_found_page
     end

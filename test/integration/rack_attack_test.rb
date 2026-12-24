@@ -87,6 +87,22 @@ class RackAttackTest < ActionDispatch::IntegrationTest
       "expected the search throttle to fire within 80 requests: #{statuses.inspect}"
   end
 
+  test "throttles crawlers after 30 requests in 1min" do
+    bot_ua = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+
+    statuses = drive_until_throttled(100) do
+      get "/up", headers: { "User-Agent" => bot_ua }
+      # /up is excluded; exercise a public HTML route below
+      get "/", headers: { "User-Agent" => bot_ua }
+    end
+
+    assert_operator served_count(statuses), :>=, 30,
+      "expected ~30 requests to be served before the crawler throttle: #{statuses.inspect}"
+    assert_equal 429, statuses.last,
+      "expected the crawler throttle to fire within 100 requests: #{statuses.inspect}"
+    assert_not_nil response.headers["Retry-After"]
+  end
+
   private
 
   # Rack::Attack buckets its counters per `Time.now.to_i / period`

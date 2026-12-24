@@ -2,13 +2,8 @@
 
 require "test_helper"
 
-# `SessionsController#twitter` is currently unreachable through the HTTP
-# router: the omniauth catch-all `match "/auth/:provider/callback"` is
-# defined before `get "auth/twitter/callback"`, so Twitter's redirect
-# lands in `Oauth::CallbacksController#create` (pinned by the routing
-# test in `test/routing/`). Re-ordering those routes is a maintainer
-# decision; these tests pin the handler's guard behavior for the day the
-# route goes live, including the blank cache keys that used to 500.
+# Tests guard behavior for `SessionsController#twitter`, including blank cache
+# keys that previously raised 500.
 class SessionsControllerTest < ActionController::TestCase
   tests SessionsController
 

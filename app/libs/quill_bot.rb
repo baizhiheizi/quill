@@ -6,10 +6,14 @@
 require_dependency "mixin_api/gate"
 
 module QuillBot
+  SIGNING_CREDENTIAL_KEYS = %i[spend_key spend_private_key pin].freeze
+
   # Raised when the Mixin API client fails to build. Callers get a typed error
   # instead of a nil client, so the failure surfaces at its source.
   class ClientUnavailableError < StandardError; end
 
+  # Session-only client for web/OAuth/read/messaging paths. Signing keys
+  # (`spend_key`, `spend_private_key`, `pin`) are stripped before construction.
   def self.api
     @api ||= wrap_api(build_api, mode: :background)
   rescue StandardError => e
@@ -17,14 +21,49 @@ module QuillBot
     raise ClientUnavailableError, e.message
   end
 
+  # Isolated signing client for payout execution only.
+  def self.signing_api
+    @signing_api ||= wrap_api(build_signing_api, mode: :background)
+  rescue StandardError => e
+    Rails.logger.error e
+    raise ClientUnavailableError, e.message
+  end
+
+  def self.reset_clients!
+    @api = nil
+    @signing_api = nil
+  end
+
   def self.build_api
-    MixinBot::API.new(**Rails.application.credentials[:quill_bot], debug: Rails.env.development?)
+    MixinBot::API.new(**session_credentials, debug: Rails.env.development?)
+  end
+
+  def self.build_signing_api
+    MixinBot::API.new(**signing_credentials, debug: Rails.env.development?)
+  end
+
+  def self.raw_credentials
+    (Rails.application.credentials[:quill_bot] || {}).symbolize_keys
+  end
+
+  def self.session_credentials
+    raw_credentials.except(*SIGNING_CREDENTIAL_KEYS)
+  end
+
+  def self.signing_credentials
+    creds = raw_credentials
+    if creds[:spend_key].blank? && creds[:spend_private_key].present?
+      creds[:spend_key] = creds.delete(:spend_private_key)
+    end
+    creds.delete(:spend_private_key)
+    creds
   end
 
   def self.wrap_api(api, mode:)
     MixinApi.wrap(api, scope: :quill_bot, mode: mode)
   end
-  private_class_method :build_api, :wrap_api
+  private_class_method :build_api, :build_signing_api, :raw_credentials,
+                       :session_credentials, :signing_credentials, :wrap_api
 
   def self.generate_app_report
     <<~TEXT

@@ -96,6 +96,15 @@ class Rack::Attack
     req.ip if req.path == "/search" && req.get?
   end
 
+  # Throttle identified bots/crawlers on public HTML routes so scrapers
+  # cannot flood the app or DB. Requires a non-blank User-Agent so
+  # authenticated API clients and internal health checks are unaffected.
+  throttle("crawlers/ip", limit: 30, period: 1.minute) do |req|
+    if req.user_agent.present? && !req.path.start_with?("/api/", "/up") && Browser.new(req.user_agent).bot?
+      req.ip
+    end
+  end
+
   ### Custom Throttle Response ###
 
   # Emit a `Retry-After` header, log the throttle event for forensics, and

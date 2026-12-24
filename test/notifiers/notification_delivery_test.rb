@@ -61,14 +61,17 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
     end
   end
 
-  test "transfer_processed: renders the card with the snapshot action and shareable off" do
-    deliver!(:transfer_processed)
+  test "transfer_processed: renders a V1 APP_CARD with snapshot action and shareable off" do
+    with_quill_bot_stub do
+      deliver!(:transfer_processed)
 
-    payload = notification_for(@recipient).data
+      payload = notification_for(@recipient).data
 
-    assert_equal %i[icon_url title description action shareable], payload.keys
-    assert_equal false, payload[:shareable]
-    assert_match %r{\Amixin://snapshots}, payload[:action]
+      assert_equal %i[app_id title description actions shareable], payload.keys
+      assert_equal false, payload[:shareable]
+      assert_not payload.key?(:action)
+      assert_match %r{\Amixin://snapshots}, payload[:actions].first[:action]
+    end
   end
 
   NotificationKind.all.reject(&:card?).each do |kind|

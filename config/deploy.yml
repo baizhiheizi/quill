@@ -2,7 +2,7 @@
 service: quill
 
 # Name of the container image.
-image: ghcr.io/baizhiheizi/quill
+image: baizhiheizi/quill
 
 # Persistent storage for ActiveStorage (shared by web and job containers).
 volumes:

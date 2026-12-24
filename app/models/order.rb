@@ -115,12 +115,12 @@ class Order < ApplicationRecord
   def all_transfers_generated?
     expected =
       if payment.platform_wallet?
-        (total * (1 - item.platform_revenue_ratio)).round(8)
+        (total.to_d * (BigDecimal("1") - item.platform_revenue_ratio.to_d)).round(8)
       else
-        total.round(8)
+        total.to_d.round(8)
       end
 
-    transfers.where(wallet_id: payment.wallet_id).sum(:amount).round(8) >= expected
+    transfers.where(wallet_id: payment.wallet_id).sum(:amount).to_d.round(8) >= expected
   end
 
   def notify
@@ -196,8 +196,8 @@ class Order < ApplicationRecord
       buyer: payment.payer,
       seller: item.author,
       total: amount,
-      value_btc: currency.price_btc.to_f * amount,
-      value_usd: currency.price_usd.to_f * amount
+      value_btc: currency.price_btc.to_d * amount,
+      value_usd: currency.price_usd.to_d * amount
     )
   end
 

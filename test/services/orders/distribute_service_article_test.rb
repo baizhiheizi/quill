@@ -525,4 +525,45 @@ class Orders::DistributeServiceArticleTest < ActiveSupport::TestCase
                      "(3 reader groups × 1 + the outer call = 4 in the unfixed O(N×R) variant)"
     end
   end
+
+  test "distribute_article_order! preserves 8-decimal precision and passes fixed-point strings" do
+    @article.update_column(:price, BigDecimal("0.00000010"))
+
+    with_quill_bot_stub do
+      create_buy_order!(
+        article: @article,
+        buyer: @reader_one,
+        total: BigDecimal("0.00000010"),
+        created_at: 2.days.ago
+      )
+      order = create_buy_order!(
+        article: @article,
+        buyer: @reader_two,
+        total: BigDecimal("0.00000010"),
+        created_at: 1.day.ago
+      )
+
+      recorded_amounts = []
+      service = Orders::DistributeService.new(order)
+      original_issue = service.method(:issue_revenue_transfer!)
+      service.define_singleton_method(:issue_revenue_transfer!) do |**kwargs|
+        recorded_amounts << kwargs[:amount]
+        original_issue.call(**kwargs)
+      end
+
+      service.call
+
+      assert recorded_amounts.all? { |a| a.is_a?(String) && !a.match?(/e/i) },
+             "expected fixed-point decimal strings without scientific notation, got #{recorded_amounts.inspect}"
+
+      quill_transfer = order.transfers.find_by(transfer_type: :quill_revenue)
+      reader_transfer = order.transfers.find_by(transfer_type: :reader_revenue)
+      author_transfer = order.transfers.find_by(transfer_type: :author_revenue)
+
+      assert_equal BigDecimal("0.00000001"), quill_transfer.amount
+      assert_equal BigDecimal("0.00000004"), reader_transfer.amount
+      assert_equal BigDecimal("0.00000005"), author_transfer.amount
+      assert_includes recorded_amounts, "0.00000001"
+    end
+  end
 end

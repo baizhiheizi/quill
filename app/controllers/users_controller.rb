@@ -11,11 +11,11 @@ class UsersController < ApplicationController
     @page_description = @user&.bio
     @page_image = @user&.avatar
 
-    impressionist @user
+    record_impression @user
   end
 
   def share
-    impressionist @user, "share"
+    record_impression @user, "share"
   end
 
   private

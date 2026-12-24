@@ -19,15 +19,26 @@ class TransferProcessedNotifier < ApplicationNotifier
       end
     end
 
-    # Deep-links into Mixin, so it carries an extra key the other cards omit.
+    # V1 APP_CARD format (no legacy top-level `action` key) with explicit
+    # `shareable: false` required for strict iOS V1 decoding.
     def data
       {
-        icon_url:,
-        title: format("%.8f", params[:transfer].amount),
-        description: params[:transfer].currency.symbol,
-        action: "mixin://snapshots?trace=#{params[:transfer].trace_id}",
+        app_id: notification_app_id,
+        title: params[:transfer].price_tag.truncate(36),
+        description: message.truncate(1024),
+        actions: [
+          {
+            label: t(".view_snapshot"),
+            color: "#4B7BEC",
+            action: "mixin://snapshots?trace=#{params[:transfer].trace_id}"
+          }
+        ],
         shareable: false
       }
+    end
+
+    def notification_app_id
+      RevenueBot.api&.client_id || QuillBot.api.client_id
     end
 
     def message
@@ -44,14 +55,6 @@ class TransferProcessedNotifier < ApplicationNotifier
         host: "https://mixin.one",
         snapshot_id: params[:transfer].snapshot_id
       )
-    end
-
-    def should_notify?
-      !from_quill_bot?
-    end
-
-    def from_quill_bot?
-      params[:transfer].wallet.blank?
     end
   end
 end

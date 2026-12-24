@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class Orders::DistributeService
-  MINIMUM_AMOUNT = 0.0000_0001
+  MINIMUM_AMOUNT = BigDecimal("0.00000001")
+  ZERO = BigDecimal("0")
 
   def self.call(order)
     new(order).call
@@ -48,7 +49,7 @@ class Orders::DistributeService
       issue_revenue_transfer!(
         transfer_type: :quill_revenue,
         to: QuillBot.api.client_id,
-        amount: quill_amount.to_s,
+        amount: quill_amount.to_s("F"),
         memo: Mixin::Memo.revenue!(article: item),
         trace_id: Mixin.trace_key(trace_id, QuillBot.api.client_id),
         wallet_id: payment.wallet_id
@@ -59,7 +60,7 @@ class Orders::DistributeService
     issue_revenue_transfer!(
       transfer_type: :author_revenue,
       to: author_mixin_uuid,
-      amount: (total - quill_amount).floor(8),
+      amount: (total.to_d - quill_amount).floor(8).to_s("F"),
       memo: "#{buyer.name} bought #{item.name}".truncate(70),
       trace_id: Mixin.trace_key(trace_id, author_mixin_uuid),
       wallet_id: payment.wallet_id
@@ -67,7 +68,7 @@ class Orders::DistributeService
   end
 
   def distribute_article_order!
-    amount = total * item.readers_revenue_ratio
+    amount = total.to_d * item.readers_revenue_ratio.to_d
 
     readers_share_column = early_orders_with_the_same_currency ? :total : :value_btc
 
@@ -75,7 +76,7 @@ class Orders::DistributeService
       issue_revenue_transfer!(
         transfer_type: :quill_revenue,
         to: QuillBot.api.client_id,
-        amount: quill_amount.to_s,
+        amount: quill_amount.to_s("F"),
         memo: Mixin::Memo.revenue!(article: item),
         trace_id: Mixin.trace_key(trace_id, QuillBot.api.client_id)
       )
@@ -88,27 +89,29 @@ class Orders::DistributeService
     # `.order(created_at: :desc)`, which PostgreSQL rejects in a `GROUP BY`
     # context (PG::GroupingError: column must appear in GROUP BY).
     share_by_trace_id = early_orders.unscope(:order).group(:trace_id).sum(readers_share_column)
-    sum = share_by_trace_id.values.sum
+    sum = share_by_trace_id.values.sum(ZERO, &:to_d)
     # `collect_early_readers` walks `early_orders` to group trace_ids by buyer;
     # the readers loop below calls it again per reader group to fetch the salt.
     # Hoisting the result to a local avoids re-walking `early_orders` once per
     # reader — O(N+R) instead of O(N*R) over the already-loaded early_orders set.
     early_readers_by_mixin_uuid = collect_early_readers
     reader_shares = early_readers_by_mixin_uuid.transform_values do |order_ids|
-      order_ids.sum { |trace_id| share_by_trace_id[trace_id].to_f }
+      order_ids.sum(ZERO) { |tid| share_by_trace_id[tid].to_d }
     end
 
-    _readers_amount = 0
+    _readers_amount = ZERO
     reader_shares.each do |reader_id, share|
+      next if sum.zero?
+
       _amount = (amount * share / sum).floor(8)
-      next if (_amount - MINIMUM_AMOUNT).negative?
+      next if _amount < MINIMUM_AMOUNT
 
       order_ids = early_readers_by_mixin_uuid.fetch(reader_id)
       salt = order_ids.push trace_id
       issue_revenue_transfer!(
         transfer_type: :reader_revenue,
         to: reader_id,
-        amount: _amount.to_f.to_s,
+        amount: _amount.to_s("F"),
         memo: "Reader revenue from #{item.title}".truncate(70),
         trace_id: Mixin.trace_key(*salt)
       )
@@ -116,18 +119,18 @@ class Orders::DistributeService
       _readers_amount += _amount
     end
 
-    _references_amount = 0
+    _references_amount = ZERO
     # Eager-load each ArticleReference's referenced Article and its author in
     # a fixed 3 queries (article_references + references + authors) instead of
     # the prior `2R + 1` pattern (count + N article_references + N authors).
     item.article_references.includes(reference: :author).each do |ref|
-      _ref_amount = (total * ref.revenue_ratio).floor(8)
-      next if (_ref_amount - MINIMUM_AMOUNT).negative?
+      _ref_amount = (total.to_d * ref.revenue_ratio.to_d).floor(8)
+      next if _ref_amount < MINIMUM_AMOUNT
 
       issue_revenue_transfer!(
         transfer_type: :reference_revenue,
         to: ref.reference.author.mixin_uuid,
-        amount: _ref_amount,
+        amount: _ref_amount.to_s("F"),
         memo: Mixin::Memo.cite!(article: ref.reference, citer: item),
         trace_id: Mixin.trace_key(trace_id, ref.reference.uuid)
       )
@@ -135,13 +138,13 @@ class Orders::DistributeService
       _references_amount += _ref_amount
     end
 
-    _collection_amount = 0.0
+    _collection_amount = ZERO
     collection = item.collection
     _collection_sum =
-      if item.collection_revenue_ratio.positive? && collection.present?
-        (total * item.collection_revenue_ratio).floor(8)
+      if item.collection_revenue_ratio.to_d.positive? && collection.present?
+        (total.to_d * item.collection_revenue_ratio.to_d).floor(8)
       else
-        0.0
+        ZERO
       end
 
     _collection_orders_count =
@@ -154,15 +157,15 @@ class Orders::DistributeService
       if _collection_orders_count.positive?
         (_collection_sum / _collection_orders_count).floor(8)
       else
-        0.0
+        ZERO
       end
 
-    if (_collection_avg_amount - MINIMUM_AMOUNT).positive?
+    if _collection_avg_amount > MINIMUM_AMOUNT
       collection.orders.includes(:buyer).where(order_type: :buy_collection).find_each do |_order|
         issue_revenue_transfer!(
           transfer_type: :reader_revenue,
           to: _order.buyer.mixin_uuid,
-          amount: _collection_avg_amount,
+          amount: _collection_avg_amount.to_s("F"),
           memo: "collection revenue from #{item.title}".truncate(70),
           trace_id: Mixin.trace_key(trace_id, _order.trace_id)
         )
@@ -170,8 +173,8 @@ class Orders::DistributeService
       end
     end
 
-    author_revenue_amount = (total - _readers_amount - quill_amount - _references_amount - _collection_amount).floor(8)
-    return if (author_revenue_amount - MINIMUM_AMOUNT).negative?
+    author_revenue_amount = (total.to_d - _readers_amount - quill_amount - _references_amount - _collection_amount).floor(8)
+    return if author_revenue_amount < MINIMUM_AMOUNT
 
     author_revenue_transfer_memo =
       if cite_article?
@@ -183,7 +186,7 @@ class Orders::DistributeService
     issue_revenue_transfer!(
       transfer_type: :author_revenue,
       to: author_mixin_uuid,
-      amount: author_revenue_amount,
+      amount: author_revenue_amount.to_s("F"),
       memo: author_revenue_transfer_memo.truncate(70),
       trace_id: Mixin.trace_key(trace_id, author_mixin_uuid)
     )
@@ -208,7 +211,7 @@ class Orders::DistributeService
   end
 
   def quill_amount
-    @quill_amount ||= (total * item.platform_revenue_ratio).floor(8)
+    @quill_amount ||= (total.to_d * item.platform_revenue_ratio.to_d).floor(8)
   end
 
   def revenue_asset_id

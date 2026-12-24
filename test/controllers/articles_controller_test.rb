@@ -32,6 +32,32 @@ class ArticlesControllerTest < IntegrationTestCase
     assert_match article.title, response.body
   end
 
+  test "show records an impression for a normal browser user agent" do
+    article = articles(:published_paid)
+
+    assert_difference -> { Impression.where(impressionable: article).count }, 1 do
+      get user_article_path(article.author, article),
+          headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" }
+    end
+
+    assert_response :success
+  end
+
+  test "show skips impression recording for bots, blank user agents, and HEAD requests" do
+    article = articles(:published_paid)
+
+    assert_no_difference -> { Impression.count } do
+      get user_article_path(article.author, article),
+          headers: { "User-Agent" => "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" }
+      get user_article_path(article.author, article),
+          headers: { "User-Agent" => "GPTBot/1.0" }
+      get user_article_path(article.author, article),
+          headers: { "User-Agent" => "" }
+      head user_article_path(article.author, article),
+           headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" }
+    end
+  end
+
   test "show succeeds for authorized buyer" do
     article = articles(:published_paid)
     buyer = users(:reader_one)
