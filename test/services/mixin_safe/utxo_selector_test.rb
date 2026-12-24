@@ -27,6 +27,7 @@ class MixinSafe::UtxoSelectorTest < ActiveSupport::TestCase
     utxos = MixinSafe::UtxoSelector.call(api:, asset_id: Currency::BTC_ASSET_ID, amount: "0.25")
 
     assert_equal %w[tiny small], utxos.map { |u| u["output_id"] }
+    assert_equal "ASC", api.calls.first[:order]
   end
 
   test "raises MixinBot::UtxoInsufficientError when only inscription outputs exist" do
@@ -51,17 +52,38 @@ class MixinSafe::UtxoSelectorTest < ActiveSupport::TestCase
     assert_equal [ "large" ], utxos.map { |u| u["output_id"] }
   end
 
-  test "paginates across multiple pages using sequence offset" do
+  test "paginates across multiple pages, advances offset past sequence, and deduplicates boundary output" do
     page1 = Array.new(MixinSafe::UtxoSelector::PAGE_LIMIT) do |i|
       { "output_id" => "p1-#{i}", "amount" => "0.0001", "sequence" => i + 1 }
     end
-    page2 = [ { "output_id" => "p2-big", "amount" => "5.0", "sequence" => 501 } ]
+    # Simulate an inclusive offset response repeating the boundary UTXO.
+    boundary = page1.last.merge("amount" => "0.6")
+    page1[-1] = boundary
+    page2 = [
+      boundary,
+      { "output_id" => "p2-extra", "amount" => "0.2", "sequence" => 501 }
+    ]
     api = fake_api_with_pages([ page1, page2 ])
 
-    utxos = MixinSafe::UtxoSelector.call(api:, asset_id: Currency::BTC_ASSET_ID, amount: "1.0")
+    # Target 1.0 cannot be reached if boundary (0.6) is deduplicated (0.6 + 0.2 + 0.0499 < 1.0),
+    # whereas double-counting boundary would falsely succeed.
+    assert_raises(MixinBot::UtxoInsufficientError) do
+      MixinSafe::UtxoSelector.call(api:, asset_id: Currency::BTC_ASSET_ID, amount: "1.0")
+    end
 
     assert_equal 2, api.calls.size
-    assert_equal 500, api.calls.last[:offset]
-    assert_equal [ "p2-big" ], utxos.map { |u| u["output_id"] }
+    assert_equal "ASC", api.calls.first[:order]
+    assert_equal 501, api.calls.last[:offset]
+  end
+
+  test "raises MixinBot::TransientError on nil, error envelope, or non-array data" do
+    [ nil, { "error" => { "code" => 500, "description" => "server error" } }, { "data" => nil } ].each do |bad|
+      api = Object.new
+      api.define_singleton_method(:safe_outputs) { |**_kwargs| bad }
+
+      assert_raises(MixinBot::TransientError) do
+        MixinSafe::UtxoSelector.call(api:, asset_id: Currency::BTC_ASSET_ID, amount: "0.1")
+      end
+    end
   end
 end

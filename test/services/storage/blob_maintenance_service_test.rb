@@ -58,6 +58,59 @@ class Storage::BlobMaintenanceServiceTest < ActiveSupport::TestCase
     assert_not ActiveStorage::Blob.exists?(local_blob.id)
   end
 
+  test "purge_unattached never deletes blobs referenced in legacy markdown or Action Text body" do
+    article_blob = create_test_blob(created_at: 5.days.ago)
+    comment_blob = create_test_blob(created_at: 5.days.ago)
+    richtext_blob = create_test_blob(created_at: 5.days.ago)
+
+    article = articles(:published_paid)
+    article.update_column(:legacy_markdown_content, "![img](blob://#{article_blob.key}/photo.png)")
+
+    comment = Comment.create!(
+      author: users(:reader_one),
+      commentable: article,
+      content: "<p>hello</p>"
+    )
+    comment.update_column(:legacy_markdown_content, "![img](blob://#{comment_blob.key}/c.png)")
+    comment.content.update!(body: "<p><img src='https://assets.quill.im/#{richtext_blob.key}'></p>")
+
+    audit = Storage::BlobMaintenanceService.audit(older_than: 2.days)
+    assert_operator audit[:content_referenced_unattached_count], :>=, 3
+
+    result = Storage::BlobMaintenanceService.purge_unattached(older_than: 2.days, dry_run: false)
+    assert_operator result[:skipped_content_referenced], :>=, 3
+    assert ActiveStorage::Blob.exists?(article_blob.id)
+    assert ActiveStorage::Blob.exists?(comment_blob.id)
+    assert ActiveStorage::Blob.exists?(richtext_blob.id)
+  end
+
+  test "purge_unattached rescues ActiveRecord::InvalidForeignKey for missing-service blobs" do
+    first_blob = create_missing_service_blob
+    second_blob = create_missing_service_blob
+
+    original_delete = ActiveStorage::Blob.method(:where)
+    raised = false
+    ActiveStorage::Blob.define_singleton_method(:where) do |*args|
+      if !raised && args.first == { id: first_blob.id }
+        raised = true
+        raise ActiveRecord::InvalidForeignKey, "fk violation"
+      end
+      original_delete.call(*args)
+    end
+
+    result = Storage::BlobMaintenanceService.purge_unattached(
+      older_than: 2.days,
+      dry_run: false,
+      include_missing_services: true
+    )
+
+    assert_equal 1, result[:skipped_attached_race]
+    assert ActiveStorage::Blob.exists?(first_blob.id)
+    assert_not ActiveStorage::Blob.exists?(second_blob.id)
+  ensure
+    ActiveStorage::Blob.define_singleton_method(:where, original_delete) if original_delete
+  end
+
   private
 
   def create_missing_service_blob

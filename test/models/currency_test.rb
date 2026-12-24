@@ -173,6 +173,20 @@ class CurrencyTest < ActiveSupport::TestCase
     Rails.cache = original_cache
   end
 
+  test "sync_prices! raises MixinBot::TransientError on nil or error envelopes" do
+    usdt = currencies(:usdt)
+
+    with_quill_bot_stub do
+      [ nil, { "error" => { "code" => 500, "description" => "boom" } }, { "data" => nil } ].each do |bad_response|
+        QuillBot.api.define_singleton_method(:fetch_assets) { |_ids| bad_response }
+
+        assert_raises(MixinBot::TransientError) do
+          Currency.sync_prices!(asset_ids: [ usdt.asset_id ])
+        end
+      end
+    end
+  end
+
   test "usdt and usdc are pricable with expected minimal amounts" do
     assert_predicate currencies(:usdt), :pricable?
     assert_predicate currencies(:usdc), :pricable?

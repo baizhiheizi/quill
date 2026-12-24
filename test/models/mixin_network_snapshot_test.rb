@@ -213,7 +213,7 @@ class MixinNetworkSnapshotTest < ActiveSupport::TestCase
     Rails.cache = original_cache
   end
 
-  test "poll_once raises MixinBot::TransientError on nil or error envelopes" do
+  test "poll_once raises InvalidPollResponseError on nil or error envelopes" do
     original_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
     Rails.cache.clear
@@ -223,10 +223,32 @@ class MixinNetworkSnapshotTest < ActiveSupport::TestCase
       [ nil, { "error" => { "code" => 500, "description" => "boom" } }, { "data" => nil } ].each do |bad_response|
         QuillBot.api.define_singleton_method(:safe_snapshots) { |**_kwargs| bad_response }
 
-        assert_raises(MixinBot::TransientError) { MixinNetworkSnapshot.poll_once }
+        assert_raises(MixinNetworkSnapshot::InvalidPollResponseError) { MixinNetworkSnapshot.poll_once }
       end
     end
   ensure
+    Rails.cache = original_cache
+  end
+
+  test "handle_poll_error escalates local retry delay without touching gate backoff for InvalidPollResponseError" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
+    Rails.cache.clear
+    MixinNetworkSnapshot.instance_variable_set(:@__retry, 0)
+
+    slept = []
+    original_sleep = MixinNetworkSnapshot.method(:sleep)
+    MixinNetworkSnapshot.define_singleton_method(:sleep) { |duration| slept << duration }
+
+    error = MixinNetworkSnapshot::InvalidPollResponseError.new("bad envelope")
+    MixinNetworkSnapshot.handle_poll_error(error)
+    MixinNetworkSnapshot.handle_poll_error(error)
+
+    assert_equal [ 5.0, 10.0 ], slept
+    assert_equal 0.0, MixinApi::Gate.backoff_remaining(:quill_bot)
+  ensure
+    MixinNetworkSnapshot.define_singleton_method(:sleep, original_sleep) if original_sleep
+    MixinNetworkSnapshot.instance_variable_set(:@__retry, 0)
     Rails.cache = original_cache
   end
 

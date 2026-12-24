@@ -91,8 +91,6 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     bot_ua = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
     statuses = drive_until_throttled(100) do
-      get "/up", headers: { "User-Agent" => bot_ua }
-      # /up is excluded; exercise a public HTML route below
       get "/", headers: { "User-Agent" => bot_ua }
     end
 
@@ -101,6 +99,18 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_equal 429, statuses.last,
       "expected the crawler throttle to fire within 100 requests: #{statuses.inspect}"
     assert_not_nil response.headers["Retry-After"]
+  end
+
+  test "exempts non-HTML infrastructure and static paths from crawler throttle" do
+    bot_ua = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+
+    35.times do
+      get "/up", headers: { "User-Agent" => bot_ua }
+      assert_not_equal 429, response.status, "/up must not be throttled for crawlers"
+
+      get "/robots.txt", headers: { "User-Agent" => bot_ua }
+      assert_not_equal 429, response.status, "/robots.txt must not be throttled for crawlers"
+    end
   end
 
   private

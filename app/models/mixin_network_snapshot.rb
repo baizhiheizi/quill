@@ -28,12 +28,20 @@
 #
 
 class MixinNetworkSnapshot < ApplicationRecord
+  # Raised when `/safe/snapshots` returns HTTP 200/202 without a valid `data`
+  # Array (or with an error envelope). Deliberately NOT a `MixinBot::TransientError`
+  # because `RateLimitedClient` already called `Gate.release_success`, which
+  # resets the shared gate's `:backoff_attempt` to 0; using local backoff in
+  # `handle_poll_error` ensures retry delays escalate properly.
+  class InvalidPollResponseError < StandardError; end
+
   # Catch-up pacing: at least one gate interval between full-page polls.
   POLLING_INTERVAL = 0.5
   # Idle pacing when caught up (partial page).
   POLLING_IDLE_INTERVAL = 5.0
   POLLING_LIMIT = 500
   POLL_RETRYABLE_ERRORS = [
+    InvalidPollResponseError,
     MixinBot::RateLimitError,
     MixinBot::ResponseError,
     MixinBot::HttpError,
@@ -93,7 +101,7 @@ class MixinNetworkSnapshot < ApplicationRecord
     r = QuillBot.api.safe_snapshots(offset:, limit: POLLING_LIMIT, order: "ASC", app_id: QuillBot.api.client_id)
     unless r.respond_to?(:[]) && r["error"].blank? && r["data"].is_a?(Array)
       logger.warn "MixinNetworkSnapshot.poll received invalid response for offset=#{offset}: #{r.inspect}"
-      raise MixinBot::TransientError, r.inspect
+      raise InvalidPollResponseError, r.inspect
     end
 
     snapshots = r["data"]

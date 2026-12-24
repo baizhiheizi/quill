@@ -96,11 +96,19 @@ class Rack::Attack
     req.ip if req.path == "/search" && req.get?
   end
 
+  CRAWLER_EXEMPT_PATHS = %w[/up /cable /robots.txt /favicon.ico].freeze
+  CRAWLER_EXEMPT_PREFIXES = %w[/api/ /assets/ /rails/active_storage/].freeze
+
   # Throttle identified bots/crawlers on public HTML routes so scrapers
   # cannot flood the app or DB. Requires a non-blank User-Agent so
-  # authenticated API clients and internal health checks are unaffected.
+  # authenticated API clients and internal health checks are unaffected,
+  # and exempts static/non-HTML paths so crawlers fetching page assets
+  # don't burn through their page budget.
   throttle("crawlers/ip", limit: 30, period: 1.minute) do |req|
-    if req.user_agent.present? && !req.path.start_with?("/api/", "/up") && Browser.new(req.user_agent).bot?
+    if req.user_agent.present? &&
+       !CRAWLER_EXEMPT_PATHS.include?(req.path) &&
+       CRAWLER_EXEMPT_PREFIXES.none? { |prefix| req.path.start_with?(prefix) } &&
+       Browser.new(req.user_agent).bot?
       req.ip
     end
   end

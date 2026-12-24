@@ -56,7 +56,11 @@ class Currency < ApplicationRecord
     updated = 0
     ids.each_slice(100) do |batch|
       response = QuillBot.api.fetch_assets(batch)
-      Array(response&.[]("data")).each do |asset|
+      unless response.respond_to?(:[]) && response["error"].blank? && response["data"].is_a?(Array)
+        raise MixinBot::TransientError, "Invalid fetch_assets response: #{response.inspect}"
+      end
+
+      response["data"].each do |asset|
         next if asset["asset_id"].blank?
 
         currency = find_or_initialize_by(asset_id: asset["asset_id"])

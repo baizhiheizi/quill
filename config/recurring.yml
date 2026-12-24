@@ -30,10 +30,6 @@ default: &recurring_jobs
     class: Currencies::SyncPricesJob
     queue: low
     schedule: "*/15 * * * *"
-  storage_purge_unattached_blobs_job:
-    class: Storage::PurgeUnattachedBlobsJob
-    queue: low
-    schedule: "30 3 * * *"
 
 development:
   <<: *recurring_jobs

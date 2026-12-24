@@ -43,21 +43,37 @@ module MixinSafe
 
     def fetch_unspent_outputs
       all = []
+      seen_ids = Set.new
       offset = nil
 
       loop do
-        params = { state: "unspent", asset: @asset_id, limit: PAGE_LIMIT }
+        params = { state: "unspent", asset: @asset_id, limit: PAGE_LIMIT, order: "ASC" }
         params[:offset] = offset if offset.present?
 
         response = @api.safe_outputs(**params)
-        page = response.respond_to?(:[]) ? response["data"] : nil
-        break unless page.is_a?(Array) && page.any?
+        unless response.respond_to?(:[]) && response["error"].blank? && response["data"].is_a?(Array)
+          raise MixinBot::TransientError, "Invalid safe_outputs response: #{response.inspect}"
+        end
 
-        all.concat(page)
-        break if page.length < PAGE_LIMIT
+        page = response["data"]
+        break if page.empty?
 
-        next_offset = page.last["sequence"]
-        break if next_offset.blank? || next_offset == offset
+        added = 0
+        page.each do |output|
+          oid = output["output_id"]
+          next if oid.present? && !seen_ids.add?(oid)
+
+          all << output
+          added += 1
+        end
+
+        break if page.length < PAGE_LIMIT || added.zero?
+
+        last_seq = page.last["sequence"]
+        break if last_seq.blank?
+
+        next_offset = last_seq.to_i + 1
+        break if offset.present? && next_offset <= offset.to_i
 
         offset = next_offset
       end
