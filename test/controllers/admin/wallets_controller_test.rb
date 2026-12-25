@@ -78,7 +78,7 @@ class Admin::WalletsControllerTest < ActionController::TestCase
     end
 
     assert_response :success
-    assert_equal({ limit: 100, state: :unspent, offset: nil }, requested_args)
+    assert_equal({ limit: 100, state: :unspent, order: "ASC", offset: nil }, requested_args)
     assert @controller.instance_variable_get(:@has_next)
   end
 

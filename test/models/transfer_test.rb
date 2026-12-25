@@ -653,6 +653,30 @@ class TransferTest < ActiveSupport::TestCase
     refute_includes Transfer.singleton_methods(false), :only_user_revenue
   end
 
+  test "process_safe_transfer! truncates memos over the 256-byte Safe limit on a character boundary" do
+    long_memo = "é" * 200
+    transfer = create_transfer!(trace_id: SecureRandom.uuid, amount: Transfer::MINIMUM_AMOUNT, memo: long_memo)
+    captured = nil
+
+    with_quill_bot_stub do
+      QuillBot.api.define_singleton_method(:safe_transaction) { |_| raise MixinBot::NotFoundError, "missing" }
+      QuillBot.api.define_singleton_method(:safe_outputs) do |**_kwargs|
+        { "data" => [ { "output_id" => "fung-1", "asset_id" => transfer.asset_id, "amount" => "1", "sequence" => 1 } ] }
+      end
+      QuillBot.signing_api.define_singleton_method(:create_safe_transfer) do |**kwargs|
+        captured = kwargs
+        { "data" => { "snapshot_id" => "snap-memo", "transaction_hash" => "hash-memo" } }
+      end
+
+      transfer.process_safe_transfer!
+    end
+
+    assert_equal 256, captured[:memo].bytesize
+    assert captured[:memo].valid_encoding?
+    assert_equal "é" * 128, captured[:memo]
+    assert transfer.reload.processed?
+  end
+
   test "process_safe_transfer! uses signing_api, skips inscription UTXOs, and formats fixed-point amount" do
     transfer = create_transfer!(trace_id: SecureRandom.uuid, amount: Transfer::MINIMUM_AMOUNT)
     captured = nil

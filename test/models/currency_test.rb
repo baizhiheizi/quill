@@ -143,6 +143,34 @@ class CurrencyTest < ActiveSupport::TestCase
     Rails.cache = original_cache
   end
 
+  test "set_defaults reads display fields from safe assets fetch" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
+    Rails.cache.clear
+
+    asset_id = SecureRandom.uuid
+    payload = {
+      "asset_id" => asset_id,
+      "display_symbol" => "TST",
+      "display_name" => "Test Token",
+      "chain_id" => SecureRandom.uuid,
+      "price_usd" => "1.0",
+      "price_btc" => "0.00001"
+    }
+
+    with_quill_bot_stub do
+      QuillBot.api.define_singleton_method(:fetch_assets) { |_ids| { "data" => [ payload ] } }
+
+      currency = Currency.new(asset_id: asset_id)
+
+      assert currency.valid?
+      assert_equal "TST", currency.symbol
+      assert_equal "Test Token", currency.name
+    end
+  ensure
+    Rails.cache = original_cache
+  end
+
   test "sync_prices! refreshes currencies in batches via fetch_assets" do
     original_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
@@ -155,7 +183,8 @@ class CurrencyTest < ActiveSupport::TestCase
           "data" => [
             {
               "asset_id" => usdt.asset_id,
-              "symbol" => "USDT",
+              "display_symbol" => "USDT",
+              "display_name" => "Tether USD",
               "chain_id" => "43d61dcd-e413-450d-80b8-101d5e903357",
               "price_usd" => "1.001",
               "price_btc" => "0.000015"
@@ -166,7 +195,10 @@ class CurrencyTest < ActiveSupport::TestCase
 
       updated = Currency.sync_prices!(asset_ids: [ usdt.asset_id ])
       assert_equal 1, updated
-      assert_equal BigDecimal("1.001"), usdt.reload.price_usd
+      usdt.reload
+      assert_equal "USDT", usdt.symbol
+      assert_equal "Tether USD", usdt.name
+      assert_equal BigDecimal("1.001"), usdt.price_usd
       assert_equal BigDecimal("0.000015"), usdt.price_btc
     end
   ensure

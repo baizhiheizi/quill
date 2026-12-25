@@ -10,26 +10,17 @@ module Mixin
   # derivation may not change shape: re-running distribution must keep finding
   # the same row rather than minting a second one.
   #
-  # It is `MixinBot::Utils.unique_uuid` under the hood — the same computation
-  # the mixin_bot gem exposes through a second, partially-defaulted interface:
-  #
-  #   # mixin_bot-3.0.0 lib/mixin_bot/api/conversation.rb:134
-  #   def unique_uuid(user_id, opponent_id = nil)
-  #     opponent_id ||= config.app_id
-  #     MixinBot.utils.unique_uuid user_id, opponent_id
-  #   end
-  #
-  # so for a fully supplied pair the two interfaces are byte-identical, and
-  # this method gives the call sites a single name that does not leak which
-  # gem entry point they used to reach for.
-  #
-  # Argument order is preserved deliberately: `MixinBot::Utils.unique_uuid`
-  # folds its arguments pairwise left to right, and the `uuids.sort` in
-  # `MixinBot::Utils::Crypto#unique_uuid` (crypto.rb:241) discards the sorted
-  # copy it builds, so three or more parts are order-sensitive. The reader
-  # revenue salt depends on that order staying exactly as the caller passed
-  # it.
+  # mixin_bot 4.0 fixed `MixinBot::Utils.unique_uuid` to sort its arguments
+  # before folding (the old `uuids.sort` discarded its result), which changes
+  # the key for three or more parts. Quill's reader-revenue salt passes the
+  # early order ids plus the purchase trace id, so persisted trace_ids use the
+  # pre-4.0 left-to-right fold. Keep that fold explicit here rather than
+  # delegating to the gem's now order-independent helper. Two-part keys are
+  # unchanged because `generate_unique_uuid` already sorts its pair.
   def self.trace_key(*parts)
-    MixinBot::Utils.unique_uuid(*parts)
+    uuids = parts.flatten.compact
+    uuids.drop(1).reduce(uuids.first) do |acc, uuid|
+      MixinBot::Utils.generate_unique_uuid(acc, uuid)
+    end
   end
 end

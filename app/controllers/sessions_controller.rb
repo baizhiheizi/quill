@@ -69,7 +69,13 @@ class SessionsController < ApplicationController
       )
     end
     redirect_to dashboard_account_path
-  rescue Rack::OAuth2::Client::Error
+  rescue Rack::OAuth2::Client::Error,
+         JSON::ParserError,
+         HTTPClient::TimeoutError,
+         HTTPClient::BadResponseError,
+         OpenSSL::SSL::SSLError,
+         SocketError,
+         SystemCallError
     redirect_to root_path
   end
 

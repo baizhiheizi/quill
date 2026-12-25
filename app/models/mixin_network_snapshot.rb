@@ -105,7 +105,7 @@ class MixinNetworkSnapshot < ApplicationRecord
     end
 
     snapshots = r["data"]
-    p "polled #{snapshots.length} mixin SAFE snapshots, since #{offset}"
+    logger.info "polled #{snapshots.length} mixin SAFE snapshots, since #{offset}"
 
     snapshots.each do |snapshot|
       next if snapshot["user_id"].blank? || snapshot["snapshot_id"].blank?
