@@ -120,10 +120,76 @@ class SessionsControllerTest < ActionController::TestCase
     TwitterBot.define_singleton_method(:oauth_client, original) if original
   end
 
+  test "twitter redirects to root when users/me returns non-JSON" do
+    sign_in_as(@user)
+    state = "non-json-state"
+    prime_valid_twitter_oauth_state(@user, state)
+
+    stub_twitter_oauth_client(fake_twitter_access_token(body: "<html>Bad Gateway</html>")) do
+      assert_no_difference "UserAuthorization.count" do
+        get :twitter, params: { state: state, code: "oauth-code" }
+      end
+    end
+
+    assert_redirected_to root_path
+  end
+
+  test "twitter redirects to root when users/me request fails" do
+    sign_in_as(@user)
+
+    [
+      Faraday::TimeoutError.new("execution expired"),
+      OAuth2::Error.new({ "error" => "server_error" })
+    ].each_with_index do |error, index|
+      state = "failed-users-me-#{index}"
+      prime_valid_twitter_oauth_state(@user, state)
+
+      stub_twitter_oauth_client(fake_twitter_access_token(error: error)) do
+        get :twitter, params: { state: state, code: "oauth-code" }
+      end
+
+      assert_redirected_to root_path
+    end
+  end
+
   private
 
   def sign_in_as(user)
     user_session = user.sessions.create!(info: { ip: "127.0.0.1", user_agent: "Rails Testing" })
     session[:current_session_id] = user_session.uuid
+  end
+
+  def prime_valid_twitter_oauth_state(user, state)
+    nonce = SecureRandom.hex(32)
+    session[:twitter_oauth_nonce] = nonce
+    Rails.cache.write(
+      "twitter_oauth:state:#{state}",
+      { code_verifier: "verifier", uid: user.uid, nonce: nonce },
+      expires_in: 10.minutes
+    )
+  end
+
+  def fake_twitter_access_token(body: nil, error: nil)
+    token = Object.new
+    token.define_singleton_method(:access_token) { "tok" }
+    token.define_singleton_method(:get) do |_url|
+      raise error if error
+
+      Struct.new(:body).new(body)
+    end
+    token
+  end
+
+  def stub_twitter_oauth_client(access_token)
+    original = TwitterBot.method(:oauth_client)
+    client = Object.new
+    client.define_singleton_method(:code_verifier=) { |_v| }
+    client.define_singleton_method(:authorization_code=) { |_c| }
+    client.define_singleton_method(:access_token!) { access_token }
+    TwitterBot.define_singleton_method(:oauth_client) { client }
+
+    yield
+  ensure
+    TwitterBot.define_singleton_method(:oauth_client, original) if original
   end
 end

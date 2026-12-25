@@ -26,6 +26,10 @@ class Currency < ApplicationRecord
 
   store_accessor :raw, :name, :icon_url, :change_usd
 
+  def name
+    read_store_attribute(:raw, "name").presence || read_store_attribute(:raw, "display_name").presence
+  end
+
   def icon_url
     url = read_store_attribute(:raw, "icon_url")
     url.presence if url.is_a?(String) && url.match?(%r{\Ahttps?://}i)
@@ -116,8 +120,9 @@ class Currency < ApplicationRecord
     end
 
     raw = self.raw || {}
+    symbol = raw["symbol"].presence || raw["display_symbol"].presence || self.symbol
     assign_attributes(
-      symbol: raw["symbol"],
+      symbol: symbol,
       chain_id: raw["chain_id"],
       asset_id: raw["asset_id"],
       price_usd: raw["price_usd"],
