@@ -43,6 +43,10 @@ class Transfer < ApplicationRecord
 
   MINIMUM_AMOUNT = BigDecimal("0.00000001")
   PENDING_BATCH_LIMIT = 20
+  # mixin_bot 4.0 enforces the Safe protocol's 256-byte general-transaction
+  # memo limit client-side; truncate at a UTF-8 character boundary so a long
+  # memo cannot leave a transfer permanently unprocessed.
+  MAX_MEMO_BYTES = 256
 
   belongs_to :source, polymorphic: true, optional: true
   belongs_to :wallet, class_name: "MixinNetworkUser", primary_key: :uuid, inverse_of: :transfers, optional: true
@@ -194,7 +198,7 @@ class Transfer < ApplicationRecord
       amount: amount.to_s("F"),
       asset_id:,
       request_id: trace_id,
-      memo:
+      memo: memo.to_s.truncate_bytes(MAX_MEMO_BYTES, omission: "")
     )
 
     update!(

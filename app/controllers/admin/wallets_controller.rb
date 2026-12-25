@@ -16,7 +16,7 @@ module Admin
 
     def safe_outputs
       limit = 100
-      @safe_outputs = @wallet.safe_outputs(limit:, state: :unspent, offset: params[:offset])["data"]
+      @safe_outputs = @wallet.safe_outputs(limit:, state: :unspent, order: "ASC", offset: params[:offset])["data"]
       @has_next = @safe_outputs.size >= limit
     end
 
