@@ -138,8 +138,8 @@ class SessionsControllerTest < ActionController::TestCase
     sign_in_as(@user)
 
     [
-      Faraday::TimeoutError.new("execution expired"),
-      OAuth2::Error.new({ "error" => "server_error" })
+      HTTPClient::TimeoutError.new("execution expired"),
+      HTTPClient::BadResponseError.new("bad gateway")
     ].each_with_index do |error, index|
       state = "failed-users-me-#{index}"
       prime_valid_twitter_oauth_state(@user, state)

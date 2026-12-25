@@ -71,11 +71,11 @@ class SessionsController < ApplicationController
     redirect_to dashboard_account_path
   rescue Rack::OAuth2::Client::Error,
          JSON::ParserError,
-         OAuth2::Error,
-         Faraday::TimeoutError,
-         Faraday::ConnectionFailed,
          HTTPClient::TimeoutError,
-         HTTPClient::BadResponseError
+         HTTPClient::BadResponseError,
+         OpenSSL::SSL::SSLError,
+         SocketError,
+         SystemCallError
     redirect_to root_path
   end
 
