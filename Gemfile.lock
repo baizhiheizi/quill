@@ -166,6 +166,8 @@ GEM
     bigdecimal (4.1.4)
     bindata (3.0.1)
     bindex (0.8.1)
+    blake3-rb (1.8.3.0)
+      rb_sys (~> 0.9.124)
     blake3-rb (1.8.3.0-aarch64-linux)
     blake3-rb (1.8.3.0-aarch64-linux-musl)
     blake3-rb (1.8.3.0-x86_64-linux)
@@ -440,6 +442,9 @@ GEM
       logger
       openssl (>= 3.2.0)
     nio4r (2.8.1)
+    nokogiri (1.19.8)
+      mini_portile2 (~> 2.8.2)
+      racc (~> 1.4)
     nokogiri (1.19.8-aarch64-linux-gnu)
       racc (~> 1.4)
     nokogiri (1.19.8-aarch64-linux-musl)
@@ -473,7 +478,7 @@ GEM
       omniauth (~> 2.0)
     openssl (3.3.3)
     ostruct (0.6.3)
-    pagy (43.8.15)
+    pagy (43.8.16)
       json
       uri
       yaml
@@ -583,6 +588,7 @@ GEM
       zeitwerk (~> 2.6)
     rainbow (3.1.1)
     rake (13.4.2)
+    rake-compiler-dock (1.12.0)
     ransack (6.1.3)
       activerecord (>= 8.1)
       activesupport (>= 8.1)
@@ -590,6 +596,8 @@ GEM
     rb-fsevent (0.11.2)
     rb-inotify (0.11.1)
       ffi (~> 1.0)
+    rb_sys (0.9.130)
+      rake-compiler-dock (= 1.12.0)
     rbnacl (7.1.2)
       ffi (~> 1)
     rbs (4.4.0)
@@ -681,6 +689,8 @@ GEM
       thor (>= 1.3.1)
     sorted_set (1.1.0)
       rbtree
+    sqlite3 (2.11.0)
+      mini_portile2 (~> 2.8.0)
     sqlite3 (2.11.0-aarch64-linux-gnu)
     sqlite3 (2.11.0-aarch64-linux-musl)
     sqlite3 (2.11.0-x86_64-linux-gnu)
@@ -842,6 +852,7 @@ CHECKSUMS
   bigdecimal (4.1.4) sha256=786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593
   bindata (3.0.1) sha256=e97a826a12f6e7c5847e983e5826f277d61035317d352ec339b079537f2fa466
   bindex (0.8.1) sha256=7b1ecc9dc539ed8bccfc8cb4d2732046227b09d6f37582ff12e50a5047ceb17e
+  blake3-rb (1.8.3.0) sha256=7b039108419a5618cfbfeb2898e0bcf788d45b65443ef7e9d54fc9ceb1d75fc3
   blake3-rb (1.8.3.0-aarch64-linux) sha256=435480957145f53c0d349b5ae4de30e9654727e1fe32aa1168d674f9f9148887
   blake3-rb (1.8.3.0-aarch64-linux-musl) sha256=81cf5282d9cdac91eb2b8c2695bb03c47c2ea8e5910979fb99c49e8f444a593f
   blake3-rb (1.8.3.0-x86_64-linux) sha256=9e92998cf1198ed29084188a223292d6c1f493462150f16756d35a98b40b6ec1
@@ -961,6 +972,7 @@ CHECKSUMS
   net-smtp (0.5.2) sha256=35103cc04d6b2d94632f9928ede07483c24b70b9c0db1f231fea43909b678f3c
   net-ssh (8.3.1) sha256=4b17221e8c2e17714389261657d0638f8caed497db7326049462ebd73d13f46d
   nio4r (2.8.1) sha256=7ca970108771a5e390395774201714678765f8f7d887dfdc460c517cad465709
+  nokogiri (1.19.8) sha256=b0ad8493e2cadfa57aa0491661e163290e1620666d696b3ef046e1cf8e9c3f00
   nokogiri (1.19.8-aarch64-linux-gnu) sha256=c301c4dc485e4d58d4218dc96aa56f2188f991e93664075a4e00d9746f4a20f1
   nokogiri (1.19.8-aarch64-linux-musl) sha256=b3adee0e42c494872e50f0ad77182a6b158c6ca40c426d7921e997319f54a51c
   nokogiri (1.19.8-x86_64-linux-gnu) sha256=de01c1f90c5e195ef496cd1095a01cc509dd2a4c98ad59cbb444b51d05b73e2d
@@ -973,7 +985,7 @@ CHECKSUMS
   omniauth-rails_csrf_protection (2.0.1) sha256=c6e3204d7e3925bb537cb52d50fdfc9f05293f1a9d87c5d4ab4ca3a39ba8c32d
   openssl (3.3.3) sha256=d46902138f2987c13122fab826030a11c2bb9b8a16394215cbfc5062c5e2d335
   ostruct (0.6.3) sha256=95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912
-  pagy (43.8.15) sha256=b0634220d4a212ef0bb7abf081496cc063e1310b0147c10a49e3df5d736c56e4
+  pagy (43.8.16) sha256=71b60c360e0d11afade0818c33d9a11246b2188d88073862d0c67211374696c8
   parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
   parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
   pg (1.7.1) sha256=e03adf331a67554b3123289a562878089f630d434a00c6980098ef54c2a70f42
@@ -1019,9 +1031,11 @@ CHECKSUMS
   railties (8.1.4.1) sha256=ff2ef4b5a62cbc89811f88be11c776e2ed71b14dd012eae6a494d37994aa9782
   rainbow (3.1.1) sha256=039491aa3a89f42efa1d6dec2fc4e62ede96eb6acd95e52f1ad581182b79bc6a
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
+  rake-compiler-dock (1.12.0) sha256=f13205c2738f3d2053afcd03491a9e4541b22a59a0bfc53fc8bc883bd8188023
   ransack (6.1.3) sha256=6bf2bef444a2498c1e919c131e0c957fb0ad924ea8f4cf940c940f025e110d93
   rb-fsevent (0.11.2) sha256=43900b972e7301d6570f64b850a5aa67833ee7d87b458ee92805d56b7318aefe
   rb-inotify (0.11.1) sha256=a0a700441239b0ff18eb65e3866236cd78613d6b9f78fea1f9ac47a85e47be6e
+  rb_sys (0.9.130) sha256=7d486d99c1da02635515deaf9860fc5aea90bb4ab2589b2deec7fdc7d3548615
   rbnacl (7.1.2) sha256=c58433e93b390a7b8c03a9da9e54f2de67e6cc3d6731553265299c6aac889a60
   rbs (4.4.0) sha256=4e33e5fb6735a0a0bae8acc726c34f0cc404c47dd0895ec27c0b317f59b5463a
   rbsecp256k1 (6.0.2) sha256=a4288bfe6b4f897f75b956bf84c1c8e3ee1c1a92df3e038fbb6d700a0ba33dfb
@@ -1050,6 +1064,7 @@ CHECKSUMS
   solid_cache (1.0.10) sha256=bc05a2fb3ac78a6f43cbb5946679cf9db67dd30d22939ededc385cb93e120d41
   solid_queue (1.7.2) sha256=a22685e1d2ee14ce7b4e5d4592c9d8e837951884c51555609dee58679ed03325
   sorted_set (1.1.0) sha256=bac01eb16b6bcfcdb7d732a28e87422be8b5c9fdcfeadbe9072682407524ee83
+  sqlite3 (2.11.0) sha256=2f573986b198efd55373261934ca2e0c13e2eae8703d6e751bd13b3f531f6047
   sqlite3 (2.11.0-aarch64-linux-gnu) sha256=62c91c67eaec370f635b65bb38629afee6a495bb9e12353de1549a7e219182da
   sqlite3 (2.11.0-aarch64-linux-musl) sha256=0209a6e1e633ed53babc5fb8650fa06d07d5c85a0bbab81411d45596cd4c52fa
   sqlite3 (2.11.0-x86_64-linux-gnu) sha256=4f38857684e582f7c9c1558666b9edcf953c6ada7539c9d349bcc9605fd4755b
