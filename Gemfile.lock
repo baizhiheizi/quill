@@ -453,7 +453,7 @@ GEM
       racc (~> 1.4)
     nokogiri (1.20.0-x86_64-linux-musl)
       racc (~> 1.4)
-    noticed (3.3.0)
+    noticed (3.3.1)
       rails (>= 7.1.0)
     oauth2 (2.1.0)
       anonymous_loader (~> 0.1, >= 0.1.5)
@@ -781,7 +781,7 @@ DEPENDENCIES
   mission_control-jobs
   mixin_bot
   mutex_m
-  noticed (~> 3.2)
+  noticed (~> 3.3)
   omniauth
   omniauth-mixin!
   omniauth-rails_csrf_protection
@@ -978,7 +978,7 @@ CHECKSUMS
   nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
   nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
   nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
-  noticed (3.3.0) sha256=fbe150b5f0ca85e863be4c6bd646d8732af2ab374ae2ae7552306bfd6d07f963
+  noticed (3.3.1) sha256=097160c351e387916e1d7873c83316655b97da5f79ae048dc1be31240be326f5
   oauth2 (2.1.0) sha256=69925a45030c231cdca3ef4a54a8e848e5319f12c3fdbbfa5065dfbeb4efe835
   omniauth (2.4.3) sha256=c71ae97f1efaa14aca180d2a5c4bc062ec2ead1c062b4d6f01f381c084d8ce1d
   omniauth-mixin (0.1.0)
