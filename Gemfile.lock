@@ -658,7 +658,7 @@ DEPENDENCIES
   mission_control-jobs
   mixin_bot
   mutex_m
-  noticed (~> 3.2)
+  noticed (~> 3.3)
   omniauth
   omniauth-mixin!
   omniauth-rails_csrf_protection
