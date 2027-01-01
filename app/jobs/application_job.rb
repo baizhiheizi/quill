@@ -21,18 +21,6 @@ class ApplicationJob < ActiveJob::Base
     ApplicationJob.report_discarded(job, error)
   end
 
-  # Retry transient network / rate-limit / server failures with backoff.
-  retry_on Faraday::TimeoutError,
-           Faraday::ConnectionFailed,
-           OpenSSL::SSL::SSLError,
-           MixinBot::RateLimitError,
-           MixinBot::TransientError,
-           MixinBot::ServerError,
-           wait: :polynomially_longer, attempts: MAX_TRANSIENT_RETRIES
-
-  # Deadlocks deserve a shorter, bounded retry.
-  retry_on ActiveRecord::Deadlocked, wait: 5.seconds, attempts: 3
-
   # Generic Mixin errors carry an error code that decides retryability
   # (see MixinBot.retryable?). Route them dynamically instead of blanket
   # retrying, so a 4xx-style unmapped error is discarded rather than retried.
@@ -45,6 +33,22 @@ class ApplicationJob < ActiveJob::Base
       ApplicationJob.report_discarded(self, error)
     end
   end
+
+  # Retry transient network / rate-limit / server failures with backoff.
+  # Declared after `rescue_from MixinBot::HttpError` because
+  # ActiveSupport::Rescuable matches bottom-up and
+  # MixinBot::NetworkError < MixinBot::HttpError.
+  retry_on Faraday::TimeoutError,
+           Faraday::ConnectionFailed,
+           OpenSSL::SSL::SSLError,
+           MixinBot::NetworkError,
+           MixinBot::RateLimitError,
+           MixinBot::TransientError,
+           MixinBot::ServerError,
+           wait: :polynomially_longer, attempts: MAX_TRANSIENT_RETRIES
+
+  # Deadlocks deserve a shorter, bounded retry.
+  retry_on ActiveRecord::Deadlocked, wait: 5.seconds, attempts: 3
 
   # Centralized discard logging + reporting. Kept resilient so a failure in the
   # error reporter itself can never raise out of a discard/retry handler.

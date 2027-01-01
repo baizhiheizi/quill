@@ -32,3 +32,15 @@ plugin :tmp_restart
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# Opt into clustered mode when WEB_CONCURRENCY > 1. Calling Process.warmup
+# before fork loads Ruby 4.1's lazy error gems into COW shared memory.
+worker_count = ENV.fetch("WEB_CONCURRENCY", 0).to_i
+if worker_count > 1
+  workers worker_count
+  preload_app!
+
+  before_fork do
+    Process.warmup if Process.respond_to?(:warmup)
+  end
+end

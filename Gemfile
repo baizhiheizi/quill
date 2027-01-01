@@ -60,7 +60,8 @@ gem "addressable"
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
-# Required on Ruby 4.0+ (no longer default gems)
+# Required explicitly under Bundler on Ruby 4.0/4.1+ (no longer default gems;
+# tsort was promoted to a bundled gem in Ruby 4.1.0)
 gem "benchmark"
 gem "cgi"
 gem "mutex_m"
@@ -123,6 +124,9 @@ gem "mailjet"
 gem "browser"
 
 # A Ruby gem to transform HTML into PDFs, PNGs or JPEGs using Google Puppeteer/Chromium
+# grover 2.0.1 caps required_ruby_version at < 4.1.0; lift the upper bound with
+# Bundler 4.1's `override` until Studiosity/grover#320 is released.
+override "grover", required_ruby_version: :ignore_upper
 gem "grover"
 
 # A Ruby library that encodes QR Codes
@@ -162,7 +166,7 @@ group :development do
 end
 
 group :test do
-  # Rails 7.1 test runner is incompatible with minitest 6 (pulled in on Ruby 4)
+  # Bundled gem on Ruby 4+; declared explicitly for the test suite
   gem "minitest"
 
   # Adds support for Capybara system testing and selenium driver

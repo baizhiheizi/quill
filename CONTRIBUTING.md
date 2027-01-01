@@ -1,6 +1,6 @@
 ## Requirements
 
-- Ruby v4.0.9 (see `.ruby-version` and `mise.toml` at the repo root)
+- Ruby v4.1.0 (see `.ruby-version` and `mise.toml` at the repo root)
 - PostgreSQL
 - Node.js 18+ (see `.node-version`) and Bun 1.x (see `mise.toml`)
 
@@ -21,11 +21,11 @@ echo 'export PATH="$HOME/.rbenv/bin:$PATH"' >> ~/.bashrc
 eval "$(rbenv init -)" >> ~/.bashrc
 source ~/.bashrc
 
-rbenv install 4.0.9
-rbenv global 4.0.9
+rbenv install 4.1.0
+rbenv global 4.1.0
 rbenv rehash
 
-ruby -v    # should report 4.0.9
+ruby -v    # should report 4.1.0
 gem update --system
 gem install bundler
 ```

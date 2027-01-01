@@ -20,8 +20,9 @@ class MixinApi::ErrorNotificationTest < ActiveSupport::TestCase
     assert MixinApi::ErrorNotification.skip?(error)
   end
 
-  test "skip? is true for Faraday timeouts" do
-    assert MixinApi::ErrorNotification.skip?(Faraday::TimeoutError.new("Net::ReadTimeout"))
+  test "skip? is true for MixinBot network errors" do
+    assert MixinApi::ErrorNotification.skip?(MixinBot::TimeoutError.new("Net::ReadTimeout"))
+    assert MixinApi::ErrorNotification.skip?(MixinBot::ConnectionError.new("connection reset"))
   end
 
   test "skip? is false for unrelated application errors" do

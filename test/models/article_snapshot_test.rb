@@ -107,9 +107,12 @@ class ArticleSnapshotTest < ActiveSupport::TestCase
   test "set_defaults stores SHA3-256 of article.content_body as raw['digest']" do
     snapshot = ArticleSnapshot.create!(article: @article)
 
-    expected_digest = SHA3::Digest::SHA3_256.hexdigest(@article.content_body)
+    expected_digest = OpenSSL::Digest.new("SHA3-256").hexdigest(@article.content_body)
 
     assert_equal expected_digest, snapshot.raw["digest"]
+    # Pin NIST FIPS 202 SHA3-256 vector to verify parity with the removed sha3 gem.
+    assert_equal "644bcc7e564373040999aac89e7622f3ca71fba1d972fd94a31c3bfbf24e3938",
+                 OpenSSL::Digest.new("SHA3-256").hexdigest("hello world")
   end
 
   test "set_defaults overwrites an explicitly provided raw on create (current behavior)" do
