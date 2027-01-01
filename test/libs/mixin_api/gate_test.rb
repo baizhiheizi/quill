@@ -133,7 +133,7 @@ class MixinApi::GateTest < ActiveSupport::TestCase
   end
 
   test "record_retryable applies exponential backoff" do
-    error = Faraday::TimeoutError.new("Net::ReadTimeout")
+    error = MixinBot::TimeoutError.new("Net::ReadTimeout")
 
     delay1 = MixinApi::Gate.record_retryable(@scope, error)
     delay2 = MixinApi::Gate.record_retryable(@scope, error)

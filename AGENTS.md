@@ -12,7 +12,7 @@ Stack: Rails monolith with Hotwire (Turbo + Stimulus), ERB partials, PostgreSQL,
 
 | Layer | Stack |
 |-------|-------|
-| Language | Ruby 4.0.9 (see `.ruby-version`, `mise.toml`) |
+| Language | Ruby 4.1.0 (see `.ruby-version`, `mise.toml`) |
 | Framework | Rails 8.1.x |
 | Database | PostgreSQL |
 | Real-time | Solid Cable (separate `*_cable` DB) |
@@ -182,7 +182,7 @@ Re-run `annotaterb` in development if model annotations are stale.
 - **Access control**: `ApplicationController#ensure_launched!` redirects to landing until `Settings.launch_time` passes (unless `accessable?`); paid-article bodies (API `show`) are gated without a valid access token.
 - **Revenue math**: Article defaults — 40% early readers, 10% platform, 50% author (`readers_revenue_ratio`, `platform_revenue_ratio`, `author_revenue_ratio`); changing splits affects `Order` distribution jobs.
 - **Secrets**: Never commit `config/master.key`, `config/settings.local.yml`, or credential values; Mixin bot keys live in encrypted credentials.
-- **Ruby 4 / minitest**: Gemfile pins `minitest ~> 6.0` (locked `6.0.6`); bump with Ruby upgrades. Ruby and Bun versions are pinned in `.ruby-version`/`mise.toml`.
+- **Ruby 4 / minitest**: Gemfile declares `minitest` (locked `6.1.0`); bump with Ruby upgrades. Ruby and Bun versions are pinned in `.ruby-version`/`mise.toml`.
 - **Deploy**: Production deploy is manual (`gh workflow run Release`); uses Kamal with the GHCR image `ghcr.io/baizhiheizi/quill`.
 - **Noticed 3**: Notifiers in `app/notifiers/` inherit via `ApplicationNotifier` and each declares its kind (`notifies :the_kind`) in `app/notifiers/notification_kind.rb`; user inbox uses `Noticed::Notification` (`User#notifications`), whose `web_visible` column is written at creation and drives `for_web`. Custom delivery in `DeliveryMethods::{MixinBot, FlashBroadcast}`; gem extensions in `config/initializers/noticed.rb`.
 - **Solid Cable / Solid Queue**: Solid Cable backs the WebSocket layer; Solid Queue runs jobs (admin at `/admin/jobs`, Mission Control). Both use separate databases (`config/database.yml`) — `bin/rails db:prepare` creates and migrates all of them.

@@ -48,8 +48,7 @@ class MixinNetworkSnapshot < ApplicationRecord
     MixinBot::RequestError,
     MixinBot::ServerError,
     MixinBot::TransientError,
-    Faraday::TimeoutError,
-    Faraday::ConnectionFailed,
+    MixinBot::NetworkError,
     OpenSSL::SSL::SSLError
   ].freeze
 

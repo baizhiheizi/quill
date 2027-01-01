@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require_relative "../../lib/ruby_runtime"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -113,4 +114,8 @@ Rails.application.configure do
     /\A.*\.quill\.im\z/
   ]
   config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+
+  # Ruby 4.1 JIT selection (defaults to YJIT; opt into ZJIT with RUBY_JIT=zjit
+  # or --zjit, disable with RUBY_JIT=none; optional RUBY_JIT_MAX_COMPILE_TIME_MS).
+  RubyRuntime.configure_jit!(config)
 end

@@ -1,7 +1,7 @@
 # syntax = docker/dockerfile:1
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version and Gemfile
-ARG RUBY_VERSION=4.0.9
+ARG RUBY_VERSION=4.1.0
 FROM ruby:$RUBY_VERSION-slim AS base
 
 LABEL fly_launch_runtime="rails"
@@ -11,6 +11,7 @@ WORKDIR /rails
 
 # Set production environment
 ENV RAILS_ENV="production" \
+    BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development:test" \
     BUNDLE_DEPLOYMENT="1"
 
@@ -35,11 +36,11 @@ RUN curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
     /tmp/node-build-main/bin/node-build "${NODE_VERSION}" /usr/local/node && \
     rm -rf /tmp/node-build-main /tmp/node-build.tgz
 
-# Install application gems
+# Install application gems (Bundler 4.1 prunes download cache and git gem .git metadata)
 COPY --link Gemfile Gemfile.lock ./
-RUN bundle install && \
+RUN BUNDLE_PRUNE="cache:git" bundle install && \
     bundle exec bootsnap precompile --gemfile && \
-    rm -rf ~/.bundle/ $BUNDLE_PATH/ruby/*/cache $BUNDLE_PATH/ruby/*/bundler/gems/*/.git
+    rm -rf ~/.bundle/
 
 # Install Bun for CSS/JS building
 RUN curl -fsSL https://bun.sh/install | bash && \
